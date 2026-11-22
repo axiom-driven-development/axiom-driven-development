@@ -1,0 +1,20 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "axiom-driven-development",
+  "description": "ADD methodology marketplace: a repository keeps its own axiom system, and that system governs how the repository is developed.",
+  "owner": {
+    "name": "Che Cheng",
+    "email": "che@example.com"
+  },
+  "homepage": "https://github.com/PsychQuantAgent/axiom-driven-development",
+  "plugins": [
+    {
+      "name": "axiom-driven-dev",
+      "version": "0.1.0",
+      "description": "v0.1.0: skeleton only. No skills yet; the design is discussed in issue #1.",
+      "author": { "name": "Che Cheng" },
+      "source": "./plugins/axiom-driven-dev",
+      "category": "development"
+    }
+  ]
+}

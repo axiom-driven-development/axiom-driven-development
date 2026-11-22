@@ -1,0 +1,8 @@
+{
+  "name": "axiom-driven-dev",
+  "description": "v0.1.0: skeleton only. No skills yet; the design is discussed in issue #1.",
+  "version": "0.1.0",
+  "author": { "name": "Che Cheng" },
+  "license": "MIT",
+  "keywords": ["axioms", "methodology", "rules", "workflow"]
+}

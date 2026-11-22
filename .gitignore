@@ -1,0 +1,5 @@
+.DS_Store
+.claude/scheduled_tasks.lock
+.claude/.idd/state/
+.claude/.idd/tree-lock
+.claude/.idd/archive/
