@@ -1,0 +1,97 @@
+## Purpose
+
+Axioms are amended in place, like statutes, with one current text and the old text left to version control. This capability makes every amendment say what it does to the coverage of the axiom, so that nothing stops being covered without notice.
+
+## ADDED Requirements
+
+### Requirement: An axiom file is never deleted and an id is never reused
+
+An axiom that no longer holds SHALL be repealed by setting `status: repealed` and `replaced_by`, and its file SHALL stay. With `--base`, an id present at the base and absent at `HEAD` SHALL be reported with code `id-removed`. Returning a repealed axiom to `active` SHALL be reported with code `id-revived`.
+
+#### Scenario: A file is deleted
+
+- **WHEN** `A1_prose.qmd` exists at the base and no file at `HEAD` has the id `A1`
+- **THEN** `axioms check --base <rev>` reports `id-removed` for `A1`
+
+#### Scenario: A file is renamed
+
+- **WHEN** `A1_prose.qmd` becomes `A1_text.qmd` with the same id
+- **THEN** `axioms check --base <rev>` does not report `id-removed`
+
+### Requirement: An amendment is recorded in a commit trailer
+
+A change to an axiom that exists at the base SHALL be recorded by a trailer in a commit between the base and `HEAD`, in the form `Axiom-Amendment: <id> <kind> [<example id> ...]`. The kind SHALL be one of four, and the list is closed: `restate` (covers the same cases), `extend` (covers everything it did and more), `narrow` (stops covering some cases), `repeal` (withdrawn). A change is any difference in the axiom's fields after inheritance, its prose or its examples, ignoring white space. A change without a trailer SHALL be reported with code `no-amendment`, and a malformed trailer or an unknown id with code `amendment-form`. A new axiom SHALL need no trailer.
+
+#### Scenario: Prose is edited without a trailer
+
+- **WHEN** the one line of `A1` differs from the base and no commit in the range has a trailer for `A1`
+- **THEN** `axioms check --base <rev>` reports `no-amendment` for `A1`
+
+#### Scenario: Only white space differs
+
+- **WHEN** a paragraph of `A1` is re-wrapped and nothing else changes
+- **THEN** `axioms check --base <rev>` accepts it without a trailer
+
+#### Scenario: An axiom is inserted between two others
+
+- **WHEN** `A2-1` is added between `A2` and `A3`
+- **THEN** `axioms check --base <rev>` accepts it without a trailer
+
+### Requirement: Every example an amendment touches is named
+
+An example that exists at the base and at `HEAD` is absent, has the other class, or has different text SHALL be named in a trailer of its axiom. One that is not SHALL be reported with code `example-unnamed`. The kind SHALL agree with what happened to the examples, and a disagreement SHALL be reported with code `kind-mismatch`:
+
+| Kind | Examples removed | violation to compliant | compliant to violation | Names at least one example |
+|---|---|---|---|---|
+| `restate` | refused | refused | refused | no |
+| `extend` | refused | refused | accepted | no |
+| `narrow` | accepted | accepted | refused | yes, one removed, changed to compliant, or added as compliant |
+| `repeal` | accepted | accepted | accepted | no |
+
+The kind `repeal` SHALL be given exactly when the axiom's status changes from `active` to `repealed` in the range; either one without the other SHALL be reported with code `kind-mismatch`.
+
+When one axiom has several trailers in the range, an action SHALL be accepted if any of their kinds accepts it.
+
+#### Scenario: An example is dropped under a restatement
+
+- **WHEN** `A1-v2` is removed and the trailer is `Axiom-Amendment: A1 restate A1-v2`
+- **THEN** `axioms check --base <rev>` reports `kind-mismatch`
+
+#### Scenario: An example disappears unmentioned
+
+- **WHEN** `A1-v2` is removed and the trailer is `Axiom-Amendment: A1 narrow A1-v1`
+- **THEN** `axioms check --base <rev>` reports `example-unnamed` for `A1-v2`
+
+#### Scenario: A narrowing names nothing
+
+- **WHEN** the trailer is `Axiom-Amendment: A2 narrow` with no example id
+- **THEN** `axioms check --base <rev>` reports `kind-mismatch`
+
+#### Scenario: A repeal is announced but the axiom stays active
+
+- **WHEN** the trailer is `Axiom-Amendment: A1 repeal` and `A1` is still active at `HEAD`
+- **THEN** `axioms check --base <rev>` reports `kind-mismatch`
+
+##### Example: narrowing the measurement rule
+
+- **GIVEN** rule `A2` says measurement rows are only added to, never edited, and `A2-v2`, "the interpretation of an old row is corrected in place", is a violation
+- **WHEN** the text now excludes interpretations, `A2-v2` becomes a `compliant` block, and the commit has `Axiom-Amendment: A2 narrow A2-v2`
+- **THEN** `axioms check --base <rev>` accepts the change
+
+### Requirement: The check says what it did not verify
+
+`axioms check --base` SHALL list, as notices that do not change the exit code, each amended axiom whose remaining examples a reader has to judge against the new wording, and each amended axiom that had no example at the base. It SHALL NOT state that coverage is preserved.
+
+#### Scenario: A principle without examples is amended
+
+- **WHEN** `P1` has no examples and is amended with `Axiom-Amendment: P1 restate`
+- **THEN** the check exits 0 and prints a notice that no example was available for `P1`
+
+### Requirement: A base that cannot be read stops the check
+
+When the base revision is unknown, is not an ancestor of `HEAD`, or is missing from a shallow clone, `axioms check --base` SHALL exit 2 with code `base`, and SHALL NOT report the set as valid.
+
+#### Scenario: The clone is shallow
+
+- **WHEN** the base commit is not in the local history
+- **THEN** the check exits 2, reports `base`, and says to fetch the history

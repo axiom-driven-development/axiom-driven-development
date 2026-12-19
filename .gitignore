@@ -3,3 +3,6 @@
 .claude/.idd/state/
 .claude/.idd/tree-lock
 .claude/.idd/archive/
+
+# Spectra app data
+.spectra/

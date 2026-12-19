@@ -1,0 +1,140 @@
+## Purpose
+
+An axiom set is a folder of `.qmd` files, one per axiom, that is the only place the axioms of a repository are edited. This capability fixes the folder, the fields, how fields are inherited, and which derivations are valid.
+
+## ADDED Requirements
+
+### Requirement: An axiom set is a visible folder described by axioms.yml
+
+An axiom set SHALL be a folder that contains `axioms.yml`. The default folder SHALL be `axioms/` at the repository root, and `--dir` SHALL select another. `axioms.yml` SHALL hold exactly the keys `format` (the integer 1), `index` and `rules_dir`, the last two being paths relative to the repository root. A path that leaves the repository, directly or through a symbolic link, SHALL be refused with code `outside-repo`. A folder with a path component that begins with a dot SHALL be refused with code `hidden-dir`, because Quarto skips hidden directories.
+
+#### Scenario: The folder is inside a hidden directory
+
+- **WHEN** `axioms check --dir .claude/axioms` runs
+- **THEN** it exits 2 and reports `hidden-dir`
+
+#### Scenario: An unknown key in axioms.yml
+
+- **WHEN** `axioms.yml` contains a key other than the three named here
+- **THEN** `axioms check` exits 1 and reports `config-key` with that key
+
+#### Scenario: An output path leaves the repository
+
+- **WHEN** `axioms.yml` has `index: ../INDEX.md`
+- **THEN** `axioms build` exits 1, reports `outside-repo`, and writes no file
+
+### Requirement: Each axiom is one qmd file with a closed set of fields
+
+Every `.qmd` file in the folder or a subfolder SHALL define exactly one axiom, in the `axiom` map of its YAML header. The fields SHALL be exactly these; any other key in the map SHALL be reported with code `unknown-field`.
+
+| Field | Required | Value |
+|---|---|---|
+| `id` | yes | matches `^[A-Z]+[1-9][0-9]*(-[1-9][0-9]*)?$`, unique in the set |
+| `kind` | yes | `principle` or `rule` |
+| `one_liner` | yes | one line of inline Markdown, at most 200 characters |
+| `derives_from` | for a rule | list of ids |
+| `when` | no | list of situations in which the axiom is to be read |
+| `paths` | no | list of glob patterns the axiom applies to |
+| `scope` | no | free text naming where the axiom holds |
+| `status` | no | `active` (the default) or `repealed` |
+| `replaced_by` | for a repealed axiom | list of ids, or the word `none` |
+
+The file name SHALL begin with the id followed by `.` or `_`. A missing or malformed field SHALL be reported with code `field`, a repeated id with `duplicate-id`, and a file name that does not match with `file-name`. Files with the extension `.md` SHALL be ignored. Id order SHALL compare the letters, then the number, then the suffix as a number, an id without a suffix coming first.
+
+#### Scenario: Two files carry the same id
+
+- **WHEN** `A1_first.qmd` and `rules/A1_second.qmd` both have `id: A1`
+- **THEN** `axioms check` exits 1 and reports `duplicate-id` naming both files
+
+#### Scenario: A misspelled field
+
+- **WHEN** a file has `derive_from` in its `axiom` map
+- **THEN** `axioms check` reports `unknown-field` with `derive_from`
+
+#### Scenario: A quarto key beside the axiom map
+
+- **WHEN** a file has `format: html` at the top level of its header
+- **THEN** `axioms check` accepts the file
+
+##### Example: ids
+
+| id | Accepted |
+|---|---|
+| `A2` | yes |
+| `MP12` | yes |
+| `A2-1` | yes |
+| `a2` | no |
+| `A02` | no |
+| `A2-1-1` | no |
+
+##### Example: id order
+
+- **GIVEN** the ids `A10`, `A2-1`, `P1`, `A2`
+- **WHEN** they are put in id order
+- **THEN** the order is `A2`, `A2-1`, `A10`, `P1`
+
+### Requirement: Folder fields are inherited the way Quarto inherits them
+
+The `axiom` map of a `_metadata.yml` SHALL apply to every axiom file in that folder and its subfolders, from the set's folder inward. For a scalar field the nearest value SHALL win, the file being nearest. A list field SHALL be the outer items followed by the inner items. Only `scope`, `paths` and `when` SHALL be accepted in a `_metadata.yml`; any other field there SHALL be reported with code `metadata-field`.
+
+#### Scenario: A list field is given in both places
+
+- **WHEN** the folder gives `paths: ["docs/**"]` and the file gives `paths: ["src/**"]`
+- **THEN** the axiom's paths are `docs/**` followed by `src/**`
+
+#### Scenario: A scalar field is given in both places
+
+- **WHEN** the folder gives `scope: repo` and the file gives `scope: plugin`
+- **THEN** the axiom's scope is `plugin`
+
+#### Scenario: An id in folder metadata
+
+- **WHEN** a `_metadata.yml` gives `axiom.id`
+- **THEN** `axioms check` reports `metadata-field`
+
+### Requirement: Derivation agrees with kind and has no cycle
+
+A rule SHALL derive from at least one axiom, and each parent SHALL be a principle or a rule. A principle SHALL derive only from principles, and an empty list is valid for it. Every id in `derives_from` SHALL exist in the set. An active axiom SHALL NOT derive from a repealed one. The graph SHALL have no cycle. Violations SHALL be reported with the codes `no-parent`, `parent-kind`, `unknown-parent`, `repealed-parent` and `cycle`.
+
+#### Scenario: A principle derives from a rule
+
+- **WHEN** principle `P1` lists rule `A1` in `derives_from`
+- **THEN** `axioms check` reports `parent-kind` for `P1`
+
+#### Scenario: A parent has been repealed
+
+- **WHEN** active rule `A3` derives from `A1` and `A1` has status `repealed`
+- **THEN** `axioms check` reports `repealed-parent` for `A3`
+
+#### Scenario: Two rules derive from each other
+
+- **WHEN** `A1` derives from `A2` and `A2` derives from `A1`
+- **THEN** `axioms check` reports `cycle` naming both ids
+
+### Requirement: Examples are blocks with fixed ids
+
+An example SHALL be a fenced div with exactly one of the classes `violation` and `compliant` and an id made of the axiom's id followed by `-v` or `-c` and a number, `v` for a violation and `c` for a compliant example when the example is first written. Every active rule SHALL have at least one example of each class. A missing class SHALL be reported with code `no-example`, and a missing, malformed or repeated id with code `example-id`. A later change of class SHALL NOT require a change of id.
+
+#### Scenario: A rule without a compliant example
+
+- **WHEN** active rule `A1` has one violation block and no compliant block
+- **THEN** `axioms check` reports `no-example` for `A1`
+
+#### Scenario: An example id belongs to another axiom
+
+- **WHEN** the file of `A1` contains a block with id `A2-v1`
+- **THEN** `axioms check` reports `example-id`
+
+#### Scenario: A principle without examples
+
+- **WHEN** principle `P1` has no example blocks
+- **THEN** `axioms check` accepts it
+
+### Requirement: Files are read through pandoc
+
+The tool SHALL read headers and blocks from pandoc's JSON output. It SHALL use `pandoc` from `PATH`, and when that is absent `quarto pandoc`. With neither, every command that reads axioms SHALL exit 2 with code `no-pandoc` and a message that says how to install pandoc.
+
+#### Scenario: Neither program is installed
+
+- **WHEN** neither `pandoc` nor `quarto` is on `PATH` and `axioms check` runs
+- **THEN** it exits 2 and reports `no-pandoc`
