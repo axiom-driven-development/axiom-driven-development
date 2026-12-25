@@ -38,7 +38,17 @@ jobs:
         run: swift --version && pandoc --version && git --version
       - name: Test the tool
         working-directory: tools/axioms
-        run: swift test
+        timeout-minutes: 15
+        env:
+          NSUnbufferedIO: "YES"
+        run: |
+          swift build --build-tests
+          # When the tests hang, say where before the time is up.
+          if [ "$RUNNER_OS" = macOS ]; then
+            (sleep 420; for pid in $(pgrep -f 'swiftpm-testing|PackageTests'); do sample "$pid" 2 -mayDie; done; ps -axo pid,ppid,etime,command | grep -E 'pandoc|git ') &
+            trap "kill $!" EXIT
+          fi
+          swift test --skip-build
       - name: Build the tool
         working-directory: tools/axioms
         run: swift build -c release

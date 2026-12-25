@@ -7,6 +7,7 @@ struct ProcessOutput: Sendable {
 }
 
 /// Runs a program and waits for it. The three pipes are served at once, so none of them can fill up and block.
+/// They have threads of their own: many of these can wait at once, and a shared pool could have none left for them.
 func runProcess(
     _ command: [String], input: Data = Data(), environment: [String: String], directory: URL? = nil
 ) throws -> ProcessOutput {
@@ -22,20 +23,32 @@ func runProcess(
     process.standardInput = inputPipe
     process.standardOutput = outputPipe
     process.standardError = errorPipe
-    try process.run()
+    // `waitUntilExit` would run the run loop of this thread, which may be one that has none of its own.
+    let group = DispatchGroup()
+    group.enter()
+    process.terminationHandler = { _ in group.leave() }
+    do {
+        try process.run()
+    } catch {
+        process.terminationHandler = nil
+        group.leave()
+        throw error
+    }
 
     let errors = Box(Data())
-    let group = DispatchGroup()
-    DispatchQueue.global().async(group: group) {
+    group.enter()
+    Thread.detachNewThread {
         try? inputPipe.fileHandleForWriting.write(contentsOf: input)
         try? inputPipe.fileHandleForWriting.close()
+        group.leave()
     }
-    DispatchQueue.global().async(group: group) {
+    group.enter()
+    Thread.detachNewThread {
         errors.value = errorPipe.fileHandleForReading.readDataToEndOfFile()
+        group.leave()
     }
     let output = outputPipe.fileHandleForReading.readDataToEndOfFile()
     group.wait()
-    process.waitUntilExit()
     return ProcessOutput(
         status: process.terminationReason == .exit ? process.terminationStatus : 128 + process.terminationStatus,
         standardOutput: output, standardError: String(decoding: errors.value, as: UTF8.self))
