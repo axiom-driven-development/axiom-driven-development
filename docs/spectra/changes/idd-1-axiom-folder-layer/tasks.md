@@ -16,18 +16,18 @@
 
 ## 3. Amendments
 
-- [x] 3.1 [after: 2.2] `axioms check --base` compares two revisions and reads the trailers (design: The amendment record is a commit trailer); verification: tests for "An axiom file is never deleted and an id is never reused", "An amendment is recorded in a commit trailer" and "A base that cannot be read stops the check", on temporary git repositories, for `id-removed`, `id-revived`, `no-amendment`, `amendment-form` and `base`, including a shallow clone.
+- [x] 3.1 [after: 2.2] `axioms check --base` compares two revisions and reads the trailers (design: The amendment record is a commit trailer); verification: tests for "An axiom file is never deleted and an id is never reused", "An amendment is recorded in a commit trailer", "A wrong or undone trailer is put right by a later commit" and "A base that cannot be read stops the check", on temporary git repositories, for `id-removed`, `id-revived`, `no-amendment`, `amendment-form` and `base`, including a shallow clone.
 - [x] 3.2 [after: 3.1] Check examples against the kind of the amendment and print the notices (design: Coverage is checked through example ids); verification: tests for "The check says what it did not verify", one test for every cell of the table in "Every example an amendment touches is named", and the measurement example.
 
 ## 4. Plugin
 
-- [ ] 4.1 [after: 2.3] Add the launcher `axioms`; verification for "The plugin finds the tool or says how to get it": a test runs it with no binary installed and checks exit code 2 and the printed instructions.
-- [ ] 4.2 [after: 4.1] Write the `axiom-init` skill; verification: content review against "The init skill sets up a repository and adds its first axioms", and one run in a temporary repository that holds hand-written rules.
+- [x] 4.1 [after: 2.3] Add the launcher `axioms`; verification for "The plugin finds the tool or says how to get it": a test runs it with no binary installed and checks exit code 2 and the printed instructions.
+- [x] 4.2 [after: 4.1] Write the `axiom-init` skill; verification: content review against "The init skill sets up a repository and adds its first axioms", and one run in a temporary repository that holds hand-written rules.
   - spectra-exclude: axiom-setup / The repository already has hand-written rules | the text of a skill is read by a model, so no automatic test observes it; checked by reading the skill against the scenario, and by a trial run on 2026-12-25
   - spectra-exclude: axiom-setup / The user states no axiom | the text of a skill is read by a model, so no automatic test observes it; checked by reading the skill against the scenario
   - spectra-exclude: axiom-setup / The axiom forbids deleting files | the text of a skill is read by a model, so no automatic test observes it; checked by reading the skill against the scenario, and by a trial run on 2026-12-25
   - spectra-exclude: axiom-setup / The user states a rule and no principle | the text of a skill is read by a model, so no automatic test observes it; checked by reading the skill against the scenario, and by a trial run on 2026-12-25
-- [ ] 4.3 [after: 3.2, 4.1] Write the `axiom-amend` skill; verification: content review against "The amend skill takes an amendment through every layer", and one run of the measurement example that ends with `axioms check --base` passing.
+- [x] 4.3 [after: 3.2, 4.1] Write the `axiom-amend` skill; verification: content review against "The amend skill takes an amendment through every layer", and one run of the measurement example that ends with `axioms check --base` passing.
   - spectra-exclude: axiom-setup / A rewording changes a verdict | the text of a skill is read by a model, so no automatic test observes it; checked by reading the skill against the scenario, and by a trial run on 2026-12-25
 
 ## 5. Repository

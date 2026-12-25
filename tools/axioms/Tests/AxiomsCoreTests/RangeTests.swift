@@ -158,7 +158,9 @@ struct SilenceTests {
     func refusedRepository() throws {
         let history = try History(["axioms/A1.qmd": axiom("A1")])
         history.repository.environment["GIT_TEST_ASSUME_DIFFERENT_OWNER"] = "1"
+        // Either file can say that every folder is trusted, as the one of a CI machine does.
         history.repository.environment["GIT_CONFIG_GLOBAL"] = "/dev/null"
+        history.repository.environment["GIT_CONFIG_NOSYSTEM"] = "1"
         let result = history.check()
         #expect(result.exitCode == 2 && result.findings.codes == [.base])
         #expect(result.findings.first?.message.contains("ownership") == true)

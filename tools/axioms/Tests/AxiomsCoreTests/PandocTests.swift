@@ -40,7 +40,12 @@ struct PandocTests {
     }
 
     // spectra-scenario: axiom-source / The pandoc that is found cannot do what is needed
-    @Test("A pandoc that fails or is too old is not taken for a mistake in a file", arguments: ["exit 2", "exec '%' --quiet \"$@\""])
+    @Test(
+        "A pandoc that fails, or does not know a defaults file, is not taken for a mistake in a file",
+        arguments: [
+            "exit 2",
+            "for a; do shift; case \"$a\" in --defaults=*) ;; *) set -- \"$@\" \"$a\" ;; esac; done; exec '%' \"$@\"",
+        ])
     func unusablePandoc(script: String) throws {
         let repository = try TemporaryRepository(["axioms/P1.qmd": axiom("P1", kind: "principle")])
         let real = try #require(findProgram("pandoc", environment: repository.environment))
