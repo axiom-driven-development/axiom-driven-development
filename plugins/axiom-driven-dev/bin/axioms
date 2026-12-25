@@ -1,0 +1,38 @@
+#!/bin/sh
+# Runs the installed `axioms` of the version this plugin expects. It never downloads or builds anything.
+expected=0.2.0
+
+# Claude Code puts this folder on PATH, so the search below can come upon this file, or upon a copy of it that
+# belongs to another version of the plugin.
+if [ -n "${AXIOMS_LAUNCHER:-}" ]; then
+    echo "axioms: this is a launcher, not the tool" >&2
+    exit 2
+fi
+
+found=
+set -f
+IFS=:
+for folder in "${HOME:-/nonexistent}/.local/bin" ${PATH:-}; do
+    candidate=$folder/axioms
+    case $candidate in /*) ;; *) continue ;; esac
+    if [ ! -x "$candidate" ] || [ -d "$candidate" ] || [ "$candidate" -ef "$0" ]; then continue; fi
+    version=$(AXIOMS_LAUNCHER=1 "$candidate" --version 2>/dev/null </dev/null) || continue
+    if [ "$version" = "axioms $expected" ]; then exec "$candidate" "$@"; fi
+    case $version in "axioms "*) found="$found
+  $candidate is version ${version#axioms }" ;; esac
+done
+
+cat >&2 <<EOF
+axioms: version $expected of the tool is not installed.${found:+
+Other versions were found:$found}
+Build it with the Swift toolchain (https://www.swift.org/install/):
+
+  git clone https://github.com/axiom-driven-development/axiom-driven-development.git
+  cd axiom-driven-development/tools/axioms
+  swift build -c release
+  mkdir -p ~/.local/bin
+  cp .build/release/axioms ~/.local/bin/
+
+It also needs pandoc (https://pandoc.org/installing.html), or Quarto, which contains it.
+EOF
+exit 2

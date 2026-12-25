@@ -6,12 +6,12 @@
     "name": "Che Cheng",
     "email": "che@example.com"
   },
-  "homepage": "https://github.com/PsychQuantAgent/axiom-driven-development",
+  "homepage": "https://github.com/axiom-driven-development/axiom-driven-development",
   "plugins": [
     {
       "name": "axiom-driven-dev",
-      "version": "0.1.0",
-      "description": "v0.1.0: skeleton only. No skills yet; the design is discussed in issue #1.",
+      "version": "0.2.0",
+      "description": "Axiom-Driven Development: keep the axioms of a repository, one file each. The axioms tool generates an index and the short rules Claude Code loads, and checks that a change to an axiom says what it stops covering.",
       "author": { "name": "Che Cheng" },
       "source": "./plugins/axiom-driven-dev",
       "category": "development"

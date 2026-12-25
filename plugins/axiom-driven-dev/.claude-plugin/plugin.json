@@ -1,7 +1,7 @@
 {
   "name": "axiom-driven-dev",
-  "description": "v0.1.0: skeleton only. No skills yet; the design is discussed in issue #1.",
-  "version": "0.1.0",
+  "description": "Axiom-Driven Development: keep the axioms of a repository, one file each. The axioms tool generates an index and the short rules Claude Code loads, and checks that a change to an axiom says what it stops covering.",
+  "version": "0.2.0",
   "author": { "name": "Che Cheng" },
   "license": "MIT",
   "keywords": ["axioms", "methodology", "rules", "workflow"]
