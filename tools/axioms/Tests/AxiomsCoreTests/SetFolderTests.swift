@@ -192,3 +192,25 @@ struct SetFolderTests {
             })
     }
 }
+
+@Suite("A name is taken as the disk has it")
+struct CaseTests {
+    // spectra-scenario: axiom-source / The folder is written in another case on disk
+    @Test("On a disk that ignores case, the folder is the one git knows")
+    func folderCase() throws {
+        let history = try History(
+            ["Axioms/axioms.yml": TemporaryRepository.configuration, "Axioms/A1.qmd": axiom("A1"), "Axioms/A2.qmd": axiom("A2")],
+            withSet: false)
+        guard FileManager.default.fileExists(atPath: history.repository.url("axioms").path) else { return }
+        try history.commit(["Axioms/A2.qmd": nil])
+        #expect(history.problems() == [.idRemoved])
+    }
+
+    @Test("An index that differs from a rule file only in case is refused")
+    func indexCase() throws {
+        let repository = try TemporaryRepository([
+            "axioms/axioms.yml": "format: 1\nindex: .claude/rules/axioms/AXIOMS.md\nrules_dir: .claude/rules/axioms\n"
+        ])
+        #expect(repository.problems().codes == [.configKey])
+    }
+}

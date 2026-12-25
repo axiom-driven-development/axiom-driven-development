@@ -122,10 +122,11 @@ private func readOutputs(
     return (Outputs(index: index, rulesFolder: rules), [])
 }
 
-/// Whether the build could write a rule file to this path.
+/// Whether the build could write a rule file to this path, on a disk that ignores case as well.
 private func isRuleFile(_ path: String, in folder: String) -> Bool {
+    let (path, folder) = (path.lowercased(), folder.lowercased())
     let name = (path as NSString).lastPathComponent
     guard (path as NSString).deletingLastPathComponent == folder, name.hasSuffix(".md") else { return false }
     let stem = name.dropLast(3)
-    return stem == "axioms" || (stem.hasPrefix("axioms-") && AxiomID(String(stem.dropFirst(7))) != nil)
+    return stem == "axioms" || (stem.hasPrefix("axioms-") && AxiomID(stem.dropFirst(7).uppercased()) != nil)
 }

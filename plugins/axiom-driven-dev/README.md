@@ -1,6 +1,6 @@
 # axiom-driven-dev
 
-ADD（Axiom-Driven Development）的 Claude Code plugin。需要 `axioms` 這個工具與 pandoc。
+ADD（Axiom-Driven Development）的 Claude Code plugin。需要 `axioms` 這個工具與 pandoc 3.6 以上。
 
 ```text
 /plugin install axiom-driven-dev --marketplace axiom-driven-development/axiom-driven-development

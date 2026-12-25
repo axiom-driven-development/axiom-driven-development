@@ -9,7 +9,7 @@ struct Repository: Sendable {
         guard let start = Self.realPath(directory.path) else {
             throw CannotRun(directory.path, .io, "the current folder cannot be read")
         }
-        var folder = start
+        var folder = start.parts(at: "/").reduce("/") { Self.join($0, Self.nameOnDisk($1, in: $0)) }
         while !Self.exists(Self.join(folder, ".git")) {
             guard folder != "/" else {
                 throw CannotRun(start, .noRepo, "this is not in a git repository")
@@ -31,13 +31,22 @@ struct Repository: Sendable {
                 current = (current as NSString).deletingLastPathComponent
                 continue
             }
-            current = Self.join(current, part)
+            current = Self.join(current, Self.nameOnDisk(part, in: current))
             if Self.isLink(current) {
                 guard let target = Self.realPath(current) else { return nil }
                 current = target
             }
         }
         return inside(current)
+    }
+
+    /// The name as the disk has it. On one that ignores case, `Axioms` is also found as `axioms`, but git and the
+    /// generated files know it by one name only.
+    private static func nameOnDisk(_ name: String, in folder: String) -> String {
+        guard exists(join(folder, name)), let names = try? FileManager.default.contentsOfDirectory(atPath: folder),
+            !names.contains(where: { $0.utf8.elementsEqual(name.utf8) })
+        else { return name }
+        return names.first { $0.compare(name, options: .caseInsensitive) == .orderedSame } ?? name
     }
 
     private func inside(_ absolute: String) -> String? {

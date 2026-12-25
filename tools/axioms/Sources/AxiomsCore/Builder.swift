@@ -60,22 +60,46 @@ struct Builder {
             let current = regularText(at: file.path)
             return Target(
                 file: file, current: current, isMissing: isMissing,
-                isOurs: isMissing || current.map { Generator.isGenerated($0, from: set.folder) } == true)
+                isOurs: isMissing || current.map { isOurs($0, set) } == true)
         }
         let produced = Set(targets.map(\.file.path))
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: repository.absolute(outputs.rulesFolder))) ?? []
-        let leftovers = names.filter { $0.hasSuffix(".md") }.sorted()
-            .map { Repository.join(outputs.rulesFolder, $0) }
-            .filter { path in
-                !produced.contains(path)
-                    && regularText(at: path).map { Generator.isGenerated($0, from: set.folder) } == true
-            }
+        let leftovers = earlierPlaces(of: set, outputs).subtracting(produced).sorted()
+            .filter { path in regularText(at: path).map { isOurs($0, set) } == true }
         return (targets, leftovers)
     }
 
+    /// The Markdown files among which those of an earlier build can be, also when the settings were different then:
+    /// the folders of the set and of its outputs, and everything Claude Code loads as a rule.
+    private func earlierPlaces(of set: AxiomSet, _ outputs: Outputs) -> Set<String> {
+        var paths: Set<String> = []
+        func visit(_ folder: String, deep: Bool) {
+            for name in (try? FileManager.default.contentsOfDirectory(atPath: repository.absolute(folder))) ?? [] {
+                let path = Repository.join(folder, name)
+                if name.hasSuffix(".md") {
+                    paths.insert(path)
+                } else if deep, Repository.type(of: repository.absolute(path)) == .typeDirectory {
+                    visit(path, deep: true)
+                }
+            }
+        }
+        for folder in [set.folder, outputs.rulesFolder, (outputs.index as NSString).deletingLastPathComponent] {
+            visit(folder, deep: false)
+        }
+        repository.resolve(".claude/rules").map { visit($0, deep: true) }
+        return paths
+    }
+
+    /// Whether a file was generated from this set, or from a folder that holds no set any more.
+    private func isOurs(_ text: String, _ set: AxiomSet) -> Bool {
+        guard let source = Generator.source(of: text), let folder = repository.resolve(source) else { return false }
+        let configuration = Repository.join(folder, AxiomSet.configurationName)
+        return folder == set.folder || !Repository.exists(repository.absolute(configuration))
+    }
+
     /// The text of a file that is itself a file: a link in the place of a generated file is not followed.
+    /// Git can write Windows line ends on checkout, which does not make a file out of date.
     private func regularText(at path: String) -> String? {
         guard Repository.type(of: repository.absolute(path)) == .typeRegular else { return nil }
-        return try? repository.readText(path)
+        return (try? repository.readText(path))?.replacingOccurrences(of: "\r\n", with: "\n")
     }
 }

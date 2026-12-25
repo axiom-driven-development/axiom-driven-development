@@ -10,7 +10,7 @@ func parentNotices(for axioms: [Axiom]) -> [Finding] {
     }
 }
 
-private func duplicateProblems(in axioms: [Axiom]) -> [Finding] {
+func duplicateProblems(in axioms: [Axiom]) -> [Finding] {
     Dictionary(grouping: axioms, by: \.id).filter { $0.value.count > 1 }.sorted { $0.key < $1.key }.map { id, same in
         Finding(same[0].file, .duplicateID, "\(id.text) is also the id in \(same.dropFirst().map(\.file).joined(separator: ", "))")
     }

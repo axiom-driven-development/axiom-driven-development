@@ -24,7 +24,7 @@ Axiom-Amendment: A2 narrow A2-v2
 
 ## 安裝
 
-1. 安裝 [pandoc](https://pandoc.org/installing.html)；已經有 Quarto 的話不必另外裝。
+1. 安裝 [pandoc](https://pandoc.org/installing.html) 3.6 以上。有 Quarto 的話可以用它內附的 pandoc，版本要求相同；太舊時 `axioms` 會說明。
 2. 用 [Swift](https://www.swift.org/install/) 6.0 以上建置 `axioms`（macOS 與 Linux）：
 
    ```bash

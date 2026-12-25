@@ -31,6 +31,7 @@ public struct Finding: Equatable, Sendable, Encodable {
         case noExample = "no-example"
         case exampleID = "example-id"
         case exampleClass = "example-class"
+        case fence
         case stale
         case notGenerated = "not-generated"
         case exists

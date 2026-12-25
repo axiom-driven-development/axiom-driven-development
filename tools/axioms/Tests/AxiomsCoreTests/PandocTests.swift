@@ -39,6 +39,19 @@ struct PandocTests {
         #expect(repository.read("calls") != nil)
     }
 
+    // spectra-scenario: axiom-source / The pandoc that is found cannot do what is needed
+    @Test("A pandoc that fails or is too old is not taken for a mistake in a file", arguments: ["exit 2", "exec '%' --quiet \"$@\""])
+    func unusablePandoc(script: String) throws {
+        let repository = try TemporaryRepository(["axioms/P1.qmd": axiom("P1", kind: "principle")])
+        let real = try #require(findProgram("pandoc", environment: repository.environment))
+        try repository.write("bin/pandoc", "#!/bin/sh\n" + script.replacingOccurrences(of: "%", with: real) + "\n")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: repository.url("bin/pandoc").path)
+        repository.environment["PATH"] = repository.url("bin").path
+        let result = repository.run("check")
+        #expect(result.exitCode == 2)
+        #expect(result.findings.codes == [.noPandoc])
+    }
+
     @Test("Header strings keep the characters pandoc would read as Markdown")
     func literalStrings() throws {
         let repository = try TemporaryRepository([

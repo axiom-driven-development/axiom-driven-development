@@ -6,7 +6,7 @@ A repository starts an axiom set the same way every time, and people change it t
 
 ### Requirement: Init creates an empty valid set
 
-`axioms init` SHALL create the folder with `axioms.yml` and a `README.md` that explains the fields, the four kinds of amendment and the commands, and SHALL then run the build. The result SHALL pass `axioms check`. It SHALL NOT create any axiom. When the folder already contains `axioms.yml`, or any file it would write exists, it SHALL change nothing, exit 1 and report `exists`.
+`axioms init` SHALL create the folder with `axioms.yml` and a `README.md` that explains the fields, the four kinds of amendment and the commands, and SHALL then run the build. The result SHALL pass `axioms check`. It SHALL NOT create any axiom. When the folder already contains `axioms.yml`, or any file it would write exists, it SHALL change nothing, exit 1 and report `exists`. When the first build fails, it SHALL take away what it wrote and report what the build reports.
 
 #### Scenario: A repository without axioms
 
@@ -17,6 +17,11 @@ A repository starts an axiom set the same way every time, and people change it t
 
 - **WHEN** `axioms init` runs in a repository that already has a set
 - **THEN** it exits 1, reports `exists`, and no file changes
+
+#### Scenario: The first build fails
+
+- **WHEN** the folder already holds an axiom and a hand-written file is where its rule file would go
+- **THEN** `axioms init` exits 1, reports `not-generated`, and no file changes
 
 ### Requirement: The init skill sets up a repository and adds its first axioms
 

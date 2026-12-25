@@ -1,10 +1,12 @@
+import Foundation
+
 /// Creates the folder of a new set, with its settings and a guide, and no axiom.
 struct Initializer {
     let repository: Repository
     let folder: String
 
-    /// The problem that keeps the set from being created, or `nil` when the files have been written.
-    func createFiles() throws -> [Finding] {
+    /// Writes the files and runs the first build. When that fails, what was written is taken away again.
+    func run(build: () throws -> [Finding]) throws -> [Finding] {
         let index = Repository.join(folder, "INDEX.md")
         let files = [
             GeneratedFile(path: Repository.join(folder, AxiomSet.configurationName), text: settings(index: index)),
@@ -14,8 +16,21 @@ struct Initializer {
         guard existing.isEmpty else {
             return existing.map { Finding($0, .exists, "the file exists already; nothing was changed") }
         }
+        var succeeded = false
+        defer { if !succeeded { remove(files.map(\.path)) } }
         for file in files { try Builder(repository: repository).write(file) }
-        return []
+        let findings = try build()
+        succeeded = findings.isEmpty
+        return findings
+    }
+
+    /// Deletes these files, and their folders as far as nothing else is in them.
+    private func remove(_ paths: [String]) {
+        for path in paths { try? FileManager.default.removeItem(atPath: repository.absolute(path)) }
+        var folder = folder
+        while !folder.isEmpty, rmdir(repository.absolute(folder)) == 0 {
+            folder = (folder as NSString).deletingLastPathComponent
+        }
     }
 
     private func settings(index: String) -> String {

@@ -13,6 +13,8 @@ struct Git: Sendable {
         self.program = program
         root = repository.root
         self.environment = environment.merging(["GIT_OPTIONAL_LOCKS": "0"]) { $1 }
+        // So that a repository git refuses is not taken for one without commits.
+        _ = try read(["rev-parse", "--git-dir"])
     }
 
     private func run(_ arguments: [String], input: Data = Data()) throws -> ProcessOutput {
@@ -77,12 +79,32 @@ struct Git: Sendable {
     /// Files of the folder that differ from `HEAD` or that git does not have, ignored ones included.
     func uncommittedFiles(in folder: String) throws -> [String] {
         try fields(["diff", "--name-only", "--no-ext-diff", "-z", "HEAD"] + pathArguments(folder))
-            + fields(["ls-files", "--others", "-z"] + pathArguments(folder))
+            + fields(["ls-files", "--others", "-z"] + pathArguments(folder)).filter { !$0.hasSuffix("/") }
+    }
+
+    /// The repositories inside the folder, whose files are not in the commits of this one. Each ends with a slash.
+    func innerRepositories(in folder: String) throws -> [String] {
+        try fields(["ls-files", "--others", "-z"] + pathArguments(folder)).filter { $0.hasSuffix("/") }
+            + fields(["ls-files", "--stage", "-z"] + pathArguments(folder)).filter { $0.hasPrefix("160000 ") }
+            .map { $0.parts(at: "\t", keepingEmpty: true).dropFirst().joined(separator: "\t") + "/" }
+    }
+
+    /// The folders that hold a file of this name in a commit.
+    func folders(with name: String, at commit: String) throws -> [String] {
+        try fields(["ls-tree", "-r", "-z", "--name-only", commit]).filter { $0.parts(at: "/").last == name }
+            .map { $0.parts(at: "/").dropLast().joined(separator: "/") }
+    }
+
+    /// The commits after the base that changed something in one of the folders.
+    func commits(in folders: Set<String>, after base: String, upTo head: String) throws -> [String] {
+        let paths = folders.contains("") ? [] : ["--"] + folders.sorted()
+        return String(decoding: try read(["rev-list", "--full-history", "\(base)..\(head)"] + paths), as: UTF8.self)
+            .parts(at: "\n")
     }
 
     /// The values of a trailer in the commits after the base, oldest first.
     func trailers(_ key: String, after base: String, upTo head: String) throws -> [(commit: String, value: String)] {
-        let format = "--format=%h%x1f%(trailers:key=\(key),unfold,separator=%x1f)"
+        let format = "--format=%H%x1f%(trailers:key=\(key),unfold,separator=%x1f)"
         return try fields(["log", "-z", "--reverse", format, "\(base)..\(head)"]).flatMap { entry in
             let parts = entry.parts(at: "\u{1F}")
             // Each one is `<key>: <value>`, so an empty trailer is told apart from none.
@@ -91,11 +113,6 @@ struct Git: Sendable {
                 return (parts[0], value.trimmingCharacters(in: .whitespacesAndNewlines))
             }
         }
-    }
-
-    /// Whether some commit of the range added or removed this text in the folder.
-    func appears(_ text: String, in folder: String, after base: String, upTo head: String) throws -> Bool {
-        try !read(["log", "-m", "--format=%h", "-S\(text)", "\(base)..\(head)"] + pathArguments(folder)).isEmpty
     }
 
     private func pathArguments(_ folder: String) -> [String] { folder.isEmpty ? [] : ["--", folder] }

@@ -324,3 +324,69 @@ struct InitTests {
         #expect(repository.snapshot().isEmpty)
     }
 }
+
+@Suite("Files that an earlier build left behind")
+struct EarlierBuildTests {
+    // spectra-scenario: axiom-layers / The rules folder is changed
+    @Test("Changing where the files go removes the old ones", arguments: [".claude/rules", "elsewhere/rules"])
+    func movedRules(folder: String) throws {
+        let repository = try TemporaryRepository(["axioms/A1.qmd": axiom("A1"), ".claude/rules/mine.md": "Mine.\n"])
+        #expect(repository.run("build").exitCode == 0)
+        try repository.write("axioms/axioms.yml", "format: 1\nindex: axioms/LIST.md\nrules_dir: \(folder)\n")
+        #expect(repository.run("check").findings.with(.stale).map(\.file).contains(".claude/rules/axioms/axioms.md"))
+        #expect(repository.run("build").exitCode == 0)
+        #expect(repository.read(".claude/rules/axioms/axioms.md") == nil && repository.read("axioms/INDEX.md") == nil)
+        #expect(repository.read("\(folder)/axioms.md") != nil && repository.read(".claude/rules/mine.md") == "Mine.\n")
+        #expect(repository.run("check").exitCode == 0)
+    }
+
+    // spectra-scenario: axiom-layers / The folder of the set is renamed
+    @Test("The files of a folder that holds no set any more are taken over")
+    func movedSet() throws {
+        let repository = try TemporaryRepository([
+            "axioms/A1.qmd": axiom("A1"), "axioms/A2.qmd": axiom("A2", extra: "paths: [a]"),
+        ])
+        #expect(repository.run("build").exitCode == 0)
+        try FileManager.default.moveItem(at: repository.url("axioms"), to: repository.url("policy"))
+        try repository.remove("policy/A2.qmd")
+        try repository.write("policy/axioms.yml", "format: 1\nindex: policy/INDEX.md\nrules_dir: .claude/rules/axioms\n")
+        #expect(repository.run("build", "--dir", "policy").exitCode == 0)
+        #expect(repository.read(".claude/rules/axioms/axioms-A2.md") == nil)
+        #expect(repository.run("check", "--dir", "policy").exitCode == 0)
+    }
+
+    // spectra-scenario: axiom-layers / Git writes Windows line ends
+    @Test("Files that git checked out with Windows line ends are current, and still known as generated")
+    func windowsLineEnds() throws {
+        let repository = try TemporaryRepository([
+            "axioms/A1.qmd": axiom("A1"), "axioms/A2.qmd": axiom("A2", extra: "paths: [a]"),
+        ])
+        #expect(repository.run("build").exitCode == 0)
+        for (path, text) in repository.snapshot() {
+            try repository.write(path, text.replacingOccurrences(of: "\n", with: "\r\n"))
+        }
+        #expect(repository.run("check").exitCode == 0)
+        try repository.write("axioms/A2.qmd", axiom("A2"))
+        #expect(repository.run("build").exitCode == 0)
+        #expect(repository.read(".claude/rules/axioms/axioms-A2.md") == nil)
+    }
+
+    // spectra-scenario: axiom-setup / The first build fails
+    @Test("An init that cannot finish leaves nothing behind")
+    func failedInit() throws {
+        let repository = try TemporaryRepository(
+            ["docs/set/A1.qmd": axiom("A1"), ".claude/rules/axioms/axioms.md": "Mine.\n"], withSet: false)
+        let before = repository.snapshot()
+        for folder in ["docs/set", "new/deep"] {
+            // With no axiom there is no rule file to write, so the second folder needs another obstacle.
+            if folder == "new/deep" { try repository.write(".claude/rules/axioms/axioms.md", "Mine.\n") }
+            let result = repository.run("init", "--dir", folder)
+            if folder == "docs/set" {
+                #expect(result.exitCode == 1 && result.findings.codes == [.notGenerated])
+                #expect(repository.snapshot() == before)
+            } else {
+                #expect(result.exitCode == 0)
+            }
+        }
+    }
+}

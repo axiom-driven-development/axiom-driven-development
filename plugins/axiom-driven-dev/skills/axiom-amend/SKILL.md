@@ -117,8 +117,12 @@ before the commit. What it may report:
 - `no-amendment`: the trailer is missing or is not in the last paragraph.
 - `example-unnamed`: name the example, or put it back.
 - `kind-mismatch`: go back to step 2. Do not try kinds until one passes.
-- `judge-examples`: a notice, not a mistake. It lists the examples that did not change, which are the ones you tried in
-  step 2.
+- `amendment-form`: the trailer has a mistake in its form, or names an id that never existed.
+- `judge-examples`: a notice, not a mistake. It lists the examples that kept their class, which are the ones you tried in
+  step 2. One whose text changed is among them: make sure it still shows the same case.
+
+A wrong trailer in a commit that others already have is put right by a new commit with the right one, which can be empty:
+`git commit --allow-empty`. It names at least the examples the wrong one named. Do not rewrite shared history for it.
 
 If the branch is squashed when it is merged, copy the trailers into the squash message, or later checks across that
 commit will not find them.

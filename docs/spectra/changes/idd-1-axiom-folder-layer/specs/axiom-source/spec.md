@@ -6,12 +6,17 @@ An axiom set is a folder of `.qmd` files, one per axiom, that is the only place 
 
 ### Requirement: An axiom set is a visible folder described by axioms.yml
 
-An axiom set SHALL be a folder that contains `axioms.yml`. The default folder SHALL be `axioms/` at the repository root, and `--dir` SHALL select another. `axioms.yml` SHALL hold exactly the keys `format` (the integer 1), `index` and `rules_dir`, the last two being paths relative to the repository root. A path that leaves the repository, directly or through a symbolic link, SHALL be refused with code `outside-repo`. A folder whose path from the repository root has a component that begins with a dot SHALL be refused with code `hidden-dir`, because Quarto skips hidden directories; an axiom file in a hidden subfolder SHALL be reported with the same code. A missing key or an unusable value in `axioms.yml` SHALL be reported with code `config-key`. A symbolic link inside the folder SHALL be reported with code `symlink`, because git and the tool would read different things through it. Outside a git repository every command SHALL exit 2 with code `no-repo`, and without `axioms.yml` in the folder `build` and `check` SHALL exit 2 with code `no-set`.
+An axiom set SHALL be a folder that contains `axioms.yml`. The default folder SHALL be `axioms/` at the repository root, and `--dir` SHALL select another. `axioms.yml` SHALL hold exactly the keys `format` (the integer 1), `index` and `rules_dir`, the last two being paths relative to the repository root. A path that leaves the repository, directly or through a symbolic link, SHALL be refused with code `outside-repo`. A folder whose path from the repository root has a component that begins with a dot SHALL be refused with code `hidden-dir`, because Quarto skips hidden directories; an axiom file in a hidden subfolder SHALL be reported with the same code. A missing key or an unusable value in `axioms.yml` SHALL be reported with code `config-key`. Names SHALL be taken as the disk has them, because on a disk that ignores case git still knows a folder by one name. A symbolic link inside the folder SHALL be reported with code `symlink`, because git and the tool would read different things through it. Outside a git repository every command SHALL exit 2 with code `no-repo`, and without `axioms.yml` in the folder `build` and `check` SHALL exit 2 with code `no-set`.
 
 #### Scenario: The folder is inside a hidden directory
 
 - **WHEN** `axioms check --dir .claude/axioms` runs
 - **THEN** it exits 2 and reports `hidden-dir`
+
+#### Scenario: The folder is written in another case on disk
+
+- **WHEN** the set is in `Axioms/` on a disk that ignores case, and `axioms check --base <rev>` runs without `--dir`
+- **THEN** it compares `Axioms/` with the base
 
 #### Scenario: An unknown key in axioms.yml
 
@@ -147,12 +152,22 @@ An active rule with no parent SHALL be valid. Every run of `axioms check` SHALL 
 
 ### Requirement: Examples are blocks with fixed ids
 
-An example SHALL be a fenced div with exactly one of the classes `violation` and `compliant` and an id made of the axiom's id followed by `-v` or `-c` and a number, `v` for a violation and `c` for a compliant example when the example is first written. Every active rule SHALL have at least one example of each class. A missing class SHALL be reported with code `no-example`, and a missing, malformed or repeated id with code `example-id`. A div with both classes SHALL be reported with code `example-class`. A later change of class SHALL NOT require a change of id.
+An example SHALL be a fenced div with exactly one of the classes `violation` and `compliant` and an id made of the axiom's id followed by `-v` or `-c` and a number, `v` for a violation and `c` for a compliant example when the example is first written. Every active rule SHALL have at least one example of each class. A missing class SHALL be reported with code `no-example`, and a missing, malformed or repeated id with code `example-id`. A div with both classes, and any element with the id of an example that is not a div with one of them, SHALL be reported with code `example-class`. A `:::` line that pandoc reads as text, and a fence or an HTML element that is not closed, SHALL be reported with code `fence`, because the reader of the source sees an example there and the tool does not. A later change of class SHALL NOT require a change of id.
 
 #### Scenario: A rule without a compliant example
 
 - **WHEN** active rule `A1` has one violation block and no compliant block
 - **THEN** `axioms check` reports `no-example` for `A1`
+
+#### Scenario: A fence is not read as a block
+
+- **WHEN** `::: {.violation #A1-v2}` follows a line of text with no blank line between them
+- **THEN** `axioms check` reports `fence`
+
+#### Scenario: The class of an example is misspelled
+
+- **WHEN** the file of `A1` contains `::: {.violaton #A1-v2}`
+- **THEN** `axioms check` reports `example-class`
 
 #### Scenario: An example id belongs to another axiom
 
@@ -166,12 +181,17 @@ An example SHALL be a fenced div with exactly one of the classes `violation` and
 
 ### Requirement: Files are read through pandoc
 
-The tool SHALL read headers and blocks from pandoc's JSON output. Pandoc reads the strings of a header as Markdown, which removes the `*` and `_` of a glob pattern and the `- ` at the beginning of a line, so the tool SHALL keep every header string as it is written, except white space at its ends. Nothing in an axiom file SHALL make pandoc run a program or read another file. It SHALL use `pandoc` from `PATH`, and when that is absent `quarto pandoc`. With neither, every command that reads axioms SHALL exit 2 with code `no-pandoc` and a message that says how to install pandoc.
+The tool SHALL read headers and blocks from pandoc's JSON output. Pandoc reads the strings of a header as Markdown, which removes the `*` and `_` of a glob pattern and the `- ` at the beginning of a line, so the tool SHALL keep every header string as it is written, except white space at its ends. Nothing in an axiom file SHALL make pandoc run a program or read another file. It SHALL use `pandoc` from `PATH`, and when that is absent `quarto pandoc`. With neither, every command that reads axioms SHALL exit 2 with code `no-pandoc` and a message that says how to install pandoc. The same SHALL happen when the one that is found does not run, does not keep the strings of a defaults file as they are, or does not warn of a repeated key, which pandoc does since 3.6.
 
 #### Scenario: Neither program is installed
 
 - **WHEN** neither `pandoc` nor `quarto` is on `PATH` and `axioms check` runs
 - **THEN** it exits 2 and reports `no-pandoc`
+
+#### Scenario: The pandoc that is found cannot do what is needed
+
+- **WHEN** `pandoc` on `PATH` gives no warning of a repeated key
+- **THEN** `axioms check` exits 2 and reports `no-pandoc`, and no mistake in a file
 
 #### Scenario: A path pattern holds Markdown characters
 

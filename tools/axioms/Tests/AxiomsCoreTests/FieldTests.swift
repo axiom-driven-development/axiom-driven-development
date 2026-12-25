@@ -171,3 +171,35 @@ struct InheritanceTests {
         #expect(problems.first?.file == "axioms/_metadata.yml")
     }
 }
+
+@Suite("An example that a reader sees is never missed")
+struct MissedExampleTests {
+    // spectra-scenario: axiom-source / A fence is not read as a block
+    @Test(
+        "A fence that is read as text, or is not closed, is reported",
+        arguments: [
+            "More text.\n::: {.violation #A1-v2}\nx\n:::\n", "::: {.violation #A1-v2}\nx\n\nAfter it.\n",
+            "- a\n\n    ::: {.violation #A1-v2}\n    x\n", ":::\n", "<div>\nx\n",
+        ])
+    func fence(text: String) throws {
+        let repository = try TemporaryRepository(["axioms/A1.qmd": axiom("A1") + text])
+        #expect(repository.problems().codes == [.fence])
+    }
+
+    // spectra-scenario: axiom-source / The class of an example is misspelled
+    @Test(
+        "An element with the id of an example that is not one is reported",
+        arguments: ["::: {.violaton #A1-v2}\nx\n:::\n", "```{.violation #A1-v2}\nx\n```\n", "# Title {#A1-c2}\n", "::: {#A2-v1}\nx\n:::\n"])
+    func notAnExample(text: String) throws {
+        let repository = try TemporaryRepository(["axioms/A1.qmd": axiom("A1") + text])
+        #expect(repository.problems().codes == [.exampleClass])
+    }
+
+    @Test("Other blocks, and fences shown as code, are left alone")
+    func otherBlocks() throws {
+        let text = "::: {.callout-note #note-1}\nx\n:::\n\n```markdown\n::: {.violation #A1-v2}\n```\n\nWrite `:::` here.\n"
+        let repository = try TemporaryRepository(["axioms/A1.qmd": axiom("A1") + text])
+        #expect(repository.problems().isEmpty)
+        #expect(try repository.axioms().first?.examples.count == 2)
+    }
+}

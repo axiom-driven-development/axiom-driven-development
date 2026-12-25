@@ -27,7 +27,7 @@ struct VersionTests {
 struct FingerprintTests {
     private func prose(_ body: String) throws -> String {
         let pandoc = try Pandoc(environment: ProcessInfo.processInfo.environment)
-        return fingerprint(of: .array(try pandoc.body(body)))
+        return fingerprint(of: .array(try pandoc.body(body).blocks))
     }
 
     @Test(

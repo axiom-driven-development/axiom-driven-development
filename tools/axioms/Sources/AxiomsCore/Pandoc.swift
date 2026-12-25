@@ -27,13 +27,19 @@ final class Pandoc: @unchecked Sendable {
         case invalid(String)
     }
 
+    struct Body: Sendable {
+        let blocks: [JSONValue]
+        /// Whether everything that was opened is closed at the end of the text.
+        let isClosed: Bool
+    }
+
     private static let otherLineBreaks: Set<Unicode.Scalar> = ["\r", "\u{0B}", "\u{0C}", "\u{85}", "\u{2028}", "\u{2029}"]
 
     private let command: [String]
     private let environment: [String: String]
     private let lock = NSLock()
     private var headers: [String: Header] = [:]
-    private var bodies: [String: [JSONValue]] = [:]
+    private var bodies: [String: Body] = [:]
 
     init(environment: [String: String]) throws {
         if let pandoc = findProgram("pandoc", environment: environment) {
@@ -47,6 +53,20 @@ final class Pandoc: @unchecked Sendable {
                     + "(macOS: brew install pandoc)")
         }
         self.environment = environment
+        try requireUsable()
+    }
+
+    /// The tool relies on two things that not every pandoc does: a string of a defaults file stays as it is written, and
+    /// a repeated key gives a warning. Trying them out also tells a broken pandoc from a mistake in a file.
+    private func requireUsable() throws {
+        guard case .value(let probe) = try header("a: '- b'"), probe["a"] == .string("- b"),
+            case .invalid = try header("a: 1\na: 2")
+        else {
+            throw CannotRun(
+                "pandoc", .noPandoc,
+                "`\(command.joined(separator: " "))` does not work or is too old; pandoc 3.6 or later is needed, "
+                    + "see https://pandoc.org/installing.html")
+        }
     }
 
     /// Pandoc reads the strings of a YAML header as Markdown: `src/*_a_*.md` would lose its stars, and `- x` its dash.
@@ -84,14 +104,19 @@ final class Pandoc: @unchecked Sendable {
         return header
     }
 
-    func body(_ markdown: String) throws -> [JSONValue] {
+    /// An empty block is put after the text. When it does not come out as the last one, something before it is open.
+    func body(_ markdown: String) throws -> Body {
         if let known = lock.withLock({ bodies[markdown] }) { return known }
-        let output = try run(["--from=markdown-yaml_metadata_block"], input: markdown)
+        let end = "axioms-end-of-text"
+        let output = try run(
+            ["--from=markdown-yaml_metadata_block-pandoc_title_block"], input: markdown + "\n\n::: {#\(end)}\n:::\n")
         guard output.status == 0, case .array(let blocks)? = try decode(output.standardOutput)["blocks"] else {
             throw CannotRun("pandoc", .noPandoc, "pandoc failed: \(output.standardError)")
         }
-        lock.withLock { bodies[markdown] = blocks }
-        return blocks
+        let isClosed = blocks.last?.node?.content.array?.first?.array?.first == .string(end)
+        let body = Body(blocks: isClosed ? blocks.dropLast() : blocks, isClosed: isClosed)
+        lock.withLock { bodies[markdown] = body }
+        return body
     }
 
     private func run(_ arguments: [String], input: String) throws -> ProcessOutput {

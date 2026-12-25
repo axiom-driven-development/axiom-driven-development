@@ -117,14 +117,14 @@ struct AxiomLoader {
         if ![".", "_"].contains(where: { name.hasPrefix(id.text + $0) }) {
             reader.report(.fileName, "the file of \(id.text) must be named \(id.text).qmd or \(id.text)_….qmd")
         }
-        let blocks = try pandoc.body(body)
-        let (examples, exampleProblems) = readExamples(in: blocks, of: id, file: fullPath)
+        let content = try pandoc.body(body)
+        let (examples, exampleProblems) = readExamples(in: content, of: id, file: fullPath)
         return (
             fullPath,
             Axiom(
                 id: id, file: fullPath, kind: kind, oneLiner: oneLiner ?? "", derivesFrom: derivesFrom, when: when,
                 paths: paths, scope: scope, status: status, examples: examples,
-                prose: fingerprint(of: .array(blocks))),
+                prose: fingerprint(of: .array(content.blocks))),
             reader.problems + exampleProblems
         )
     }
