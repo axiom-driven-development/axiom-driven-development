@@ -106,6 +106,11 @@ private func readOutputs(
             report(.outsideRepo, "`\(name)` leads out of the repository: \(path)")
             return nil
         }
+        // The case is ignored because most file systems of macOS and Windows ignore it.
+        guard !resolved.lowercased().split(separator: "/").contains(".git") else {
+            report(.configKey, "`\(name)` must not be inside .git")
+            return nil
+        }
         return resolved
     }
     let index = output("index")

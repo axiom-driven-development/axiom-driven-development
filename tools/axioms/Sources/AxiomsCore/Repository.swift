@@ -22,26 +22,22 @@ struct Repository: Sendable {
     func absolute(_ path: String) -> String { path.isEmpty ? root : Self.join(root, path) }
 
     /// Where a path leads, from the root, or `nil` when it leaves the repository, directly or through a link.
-    /// The path does not have to exist.
+    /// The path does not have to exist, so links are followed part by part: a path with a missing folder in it
+    /// cannot be resolved as a whole.
     func resolve(_ path: String, from folder: String = "") -> String? {
-        guard !path.hasPrefix("/") else {
-            guard let inside = inside(Self.realPath(path) ?? path) else { return nil }
-            return inside
-        }
-        var parts = folder.split(separator: "/").map(String.init)
+        var current = path.hasPrefix("/") ? "/" : absolute(folder)
         for part in path.split(separator: "/").map(String.init) where part != "." {
             if part == ".." {
-                guard parts.popLast() != nil else { return nil }
+                current = (current as NSString).deletingLastPathComponent
                 continue
             }
-            parts.append(part)
-            let current = absolute(parts.joined(separator: "/"))
+            current = Self.join(current, part)
             if Self.isLink(current) {
-                guard let target = Self.realPath(current), let inside = inside(target) else { return nil }
-                parts = inside.split(separator: "/").map(String.init)
+                guard let target = Self.realPath(current) else { return nil }
+                current = target
             }
         }
-        return parts.joined(separator: "/")
+        return inside(current)
     }
 
     private func inside(_ absolute: String) -> String? {

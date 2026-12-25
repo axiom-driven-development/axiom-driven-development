@@ -46,11 +46,13 @@ struct SetFolderTests {
         arguments: [
             "index: a.md\nrules_dir: r\n", "format: 2\nindex: a.md\nrules_dir: r\n",
             "format: 1\nindex: [a.md]\nrules_dir: r\n", "format: 1\nindex: a.md\n",
-            "format: 1\nindex: r/axioms.md\nrules_dir: r\n", "format: 1\nindex: a.md\nrules_dir: \"\"\n",
+            "format: 1\nindex: r/axioms.md\nrules_dir: r\n", "format: 1\nindex: .git/hooks/x\nrules_dir: r\n",
+            "format: 1\nindex: a.md\nrules_dir: .GIT/hooks\n", "format: 1\nindex: a.md\nrules_dir: hooks\n", "format: 1\nindex: a.md\nrules_dir: \"\"\n",
             "just text\n", "",
         ])
     func badConfiguration(text: String) throws {
         let repository = try TemporaryRepository(["axioms/axioms.yml": text])
+        try FileManager.default.createSymbolicLink(at: repository.url("hooks"), withDestinationURL: repository.url(".git"))
         let result = repository.run("check")
         #expect(result.exitCode == 1)
         #expect(Set(result.findings.codes) == [.configKey])
@@ -86,6 +88,29 @@ struct SetFolderTests {
         #expect(result.findings.codes == [.outsideRepo])
         #expect(repository.read("axioms/INDEX.md") == nil)
         #expect(other.snapshot().isEmpty)
+    }
+
+    @Test(
+        "A set cannot be created outside the repository, through a link or by way of a folder that does not exist",
+        arguments: ["ROOT/link/new", "ROOT/missing/../../new", "link/new", "missing/../../new", "/nowhere/new"])
+    func createdOutside(folder: String) throws {
+        let outer = try TemporaryRepository(withSet: false)
+        try outer.write("repo/.git/HEAD", "")
+        try FileManager.default.createSymbolicLink(at: outer.url("repo/link"), withDestinationURL: outer.root)
+        let before = outer.snapshot()
+        // The path without links, because the temporary folder is itself behind one on macOS.
+        let root = try #require(Repository.realPath(outer.url("repo").path))
+        let result = outer.run("init", "--dir", folder.replacingOccurrences(of: "ROOT", with: root), in: "repo")
+        #expect(result.exitCode == 2)
+        #expect(result.findings.codes == [.outsideRepo])
+        #expect(outer.snapshot() == before)
+    }
+
+    @Test("An absolute path inside the repository is accepted, also when it does not exist yet")
+    func absoluteInside() throws {
+        let repository = try TemporaryRepository(withSet: false)
+        #expect(repository.run("init", "--dir", repository.url("docs/axioms").path).exitCode == 0)
+        #expect(repository.read("docs/axioms/axioms.yml") != nil)
     }
 
     // spectra-scenario: axiom-source / There is no set

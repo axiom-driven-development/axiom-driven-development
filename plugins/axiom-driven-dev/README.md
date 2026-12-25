@@ -1,7 +1,17 @@
 # axiom-driven-dev
 
-ADD（Axiom-Driven Development）的 Claude Code plugin。
+ADD（Axiom-Driven Development）的 Claude Code plugin。需要 `axioms` 這個工具與 pandoc。
 
-目前只有骨架：沒有 skill、rule 或 hook。要做什麼、怎麼做，在 repo 的 [#1](https://github.com/PsychQuantAgent/axiom-driven-development/issues/1)（方法論的範圍與結構）與 [#2](https://github.com/PsychQuantAgent/axiom-driven-development/issues/2)（建立公理資料夾層的 skill）討論。
+```text
+/plugin install axiom-driven-dev --marketplace axiom-driven-development/axiom-driven-development
+```
+
+工具的安裝方式見 [repo 的 README](https://github.com/axiom-driven-development/axiom-driven-development#安裝)。
+
+| 內容 | 用途 |
+|------|------|
+| `axiom-init` | 在一個 repo 建立公理資料夾，並把你說的公理寫進去。不會自己編公理 |
+| `axiom-amend` | 修改或廢止一條公理：逐一核對例子，說明哪些情況不再管，產生 commit 訊息 |
+| `bin/axioms` | 啟動已安裝的 `axioms`。版本不符或找不到時說明怎麼建置，不會自己下載 |
 
 變更紀錄見 [`CHANGELOG.md`](./CHANGELOG.md)。

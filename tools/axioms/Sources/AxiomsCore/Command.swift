@@ -2,6 +2,11 @@ import Foundation
 
 /// Runs one command line. Everything the command does is in here, so a test can call it without a process.
 public func runAxioms(arguments: [String], environment: [String: String], directory: URL) -> CommandResult {
+    switch arguments.first {
+    case "--version": return CommandResult(printing: "axioms \(axiomsVersion)\n")
+    case "--help", "-h": return CommandResult(printing: Options.help)
+    default: break
+    }
     let wantsJSON = arguments.contains("--json")
     do {
         let options = try Options(arguments)
@@ -44,6 +49,21 @@ struct Options {
 
     static let usage = "usage: axioms init|build|check [--dir <folder>] [--json]; check also takes --base <revision>"
 
+    static let help = """
+        axioms \(axiomsVersion): keeps the axioms of a repository, one file each.
+
+          axioms init                    create an empty set
+          axioms build                   write the index and the rule files
+          axioms check                   find mistakes and generated files that are out of date
+          axioms check --base <revision> also check how axioms were changed since that revision
+
+          --dir <folder>  the folder of the set, `axioms` at the root of the repository by default
+          --json          also print the findings as JSON on standard output
+
+        Exit codes: 0 no problem, 1 problems found, 2 the command could not run.
+
+        """
+
     let command: Command
     private(set) var folder: String?
     private(set) var base: String?
@@ -68,6 +88,10 @@ struct Options {
 }
 
 extension CommandResult {
+    init(printing text: String) {
+        self.init(exitCode: 0, standardOutput: text, standardError: "", findings: [])
+    }
+
     init(exitCode: Int32, findings: [Finding], json: Bool) {
         self.exitCode = exitCode
         self.findings = findings
