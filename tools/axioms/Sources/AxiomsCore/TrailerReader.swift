@@ -72,8 +72,8 @@ struct TrailerReader {
         let id = amendment.id
         guard [.narrow, .repeal].contains(amendment.kind), let axiom = try history.axiom(id, at: commit) else { return nil }
         if amendment.kind == .repeal {
-            let isTrue = axiom.status.isRepealed && comparison.new[id]?.status.isRepealed != false
-                && comparison.old[id]?.status.isRepealed != true
+            let isTrue = try axiom.status.isRepealed
+                && history.earlierStates(of: id, before: commit).contains { $0?.status.isRepealed != true }
             return isTrue ? nil : "repeals \(id.text), but its status did not change to repealed"
         }
         guard !amendment.examples.isEmpty else {

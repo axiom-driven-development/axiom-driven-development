@@ -91,6 +91,47 @@ struct CorrectedTrailerTests {
         #expect(history.problems().isEmpty)
     }
 
+    // spectra-scenario: axiom-amendment / An older amendment is reverted under a newer one
+    @Test("What was put back under a newer amendment has to be announced again", arguments: [true, false])
+    func olderReverted(isRepeal: Bool) throws {
+        func text(_ prose: String, gone: Bool) -> String {
+            let base = (gone && !isRepeal ? withoutV2 : start).replacingOccurrences(of: "Prose.", with: prose)
+            return gone && isRepeal
+                ? base.replacingOccurrences(of: "  kind: rule", with: "  kind: rule\n  status: repealed\n  replaced_by: none") : base
+        }
+        let trailer = isRepeal ? "A1 repeal" : "A1 narrow A1-v2"
+        let history = try TestHistory(["axioms/A1.qmd": start])
+        try history.commit(["axioms/A1.qmd": text("Prose.", gone: true)], trailer)
+        try history.commit(["axioms/A1.qmd": text("Text.", gone: true)], "A1 restate")
+        #expect(history.problems().isEmpty)
+        try history.commit(["axioms/A1.qmd": text("Text.", gone: false)], message: "Revert")
+        #expect(history.problems().isEmpty)
+        try history.commit(["axioms/A1.qmd": text("Text.", gone: true)])
+        #expect(history.problems() == [isRepeal ? .kindMismatch : .exampleUnnamed])
+        try history.commit([:], trailer)
+        #expect(history.problems().isEmpty)
+    }
+
+    // spectra-scenario: axiom-amendment / The base has part of the branch already
+    @Test("A branch is accepted when one of its commits was also picked onto the base", arguments: [true, false])
+    func picked(isRepeal: Bool) throws {
+        let history = try TestHistory(["axioms/A1.qmd": start])
+        func git(_ arguments: String...) throws { try history.repository.git(arguments) }
+        try git("checkout", "-q", "-b", "feature")
+        try history.commit(
+            ["axioms/A1.qmd": isRepeal ? start.replacingOccurrences(of: "  kind: rule", with: "  kind: rule\n  status: repealed\n  replaced_by: none") : withoutV2],
+            isRepeal ? "A1 repeal" : "A1 narrow A1-v2")
+        let commit = try history.repository.git("rev-parse", "HEAD")
+        try history.commit(["other.txt": "x"])
+        try git("checkout", "-q", "main")
+        try history.commit(["main.txt": "x"])
+        try git("cherry-pick", commit)
+        try git("checkout", "-q", "feature")
+        try git("merge", "-q", "-m", "merge", "main")
+        let result = history.check("main")
+        #expect(result.findings.filter { $0.level == .problem }.isEmpty && result.exitCode != 2)
+    }
+
     // spectra-scenario: axiom-amendment / A trailer comes before what it says
     @Test("A trailer says nothing about what a later commit does")
     func aheadOfTime() throws {

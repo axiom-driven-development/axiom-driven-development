@@ -20,7 +20,7 @@ public func runAxioms(arguments: [String], environment: [String: String], direct
         var findings: [Finding]
         switch options.command {
         case .initialize:
-            findings = try Initializer(repository: repository, folder: folder).run { try builder.build(readSet()) }
+            findings = try Initializer(repository: repository, folder: folder).run { try builder.build(readSet(), isNew: true) }
         case .build: findings = try builder.build(readSet())
         case .check:
             let set = try readSet()

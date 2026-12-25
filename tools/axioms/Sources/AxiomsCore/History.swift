@@ -58,15 +58,26 @@ final class History {
 
     func axiom(_ id: AxiomID, at commit: String) throws -> Axiom? { try axioms(at: commit)[id] }
 
+    /// The commits right before the range that are not the base: where a branch began, when the base has moved on.
+    private func origins(of commits: some Sequence<String>) -> Set<String> {
+        Set(commits.flatMap { parents[$0] ?? [] }.filter { parents[$0] == nil && $0 != base })
+    }
+
     /// The states an axiom had before this commit, among them the one at the base.
     func earlierStates(of id: AxiomID, before commit: String) throws -> [Axiom?] {
-        try [base].map { try axiom(id, at: $0) }
-            + ancestors(of: commit).intersection(touching).map { try axiom(id, at: $0) }
+        let before = ancestors(of: commit)
+        return try ([base] + before.intersection(touching) + origins(of: before.union([commit]))).map { try axiom(id, at: $0) }
+    }
+
+    /// Whether something about an axiom is so at this commit and in every later one up to `HEAD`.
+    func holds(for id: AxiomID, since commit: String, _ condition: (Axiom?) -> Bool) throws -> Bool {
+        try condition(axiom(id, at: commit))
+            && touching.allSatisfy { try !isLater($0, than: commit) || condition(axiom(id, at: $0)) }
     }
 
     /// Whether the axiom, or this example of it, was there in some commit.
     func knows(_ id: AxiomID, example: String? = nil) throws -> Bool {
-        try ([base, head] + touching).contains { commit in
+        try ([base, head] + touching + origins(of: parents.keys)).contains { commit in
             guard let axiom = try axiom(id, at: commit) else { return false }
             return example.map { axiom.example($0) != nil } ?? true
         }

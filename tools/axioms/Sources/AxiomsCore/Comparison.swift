@@ -8,10 +8,9 @@ struct Comparison {
         self.new = Dictionary(new.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
-    /// `form` gives an example as it was in the commit of an amendment: a trailer says nothing about what came later.
-    func findings(
-        for before: Axiom, amendments: [Statement], form: (Statement, String) throws -> Example?
-    ) rethrows -> [Finding] {
+    /// A trailer speaks for an example, or for the repeal, only if that was as it is at `HEAD` in the trailer's commit
+    /// and has been since. Something that was put back in between and lost again has to be announced again.
+    func findings(for before: Axiom, amendments: [Statement], history: History) throws -> [Finding] {
         let id = before.id.text
         guard let after = new[before.id] else {
             return [
@@ -32,22 +31,34 @@ struct Comparison {
             )
         }
         if after.status.isRepealed, !before.status.isRepealed, !amendments.isEmpty,
-            !amendments.contains(where: { $0.amendment.kind == .repeal })
+            try !amendments.contains(where: {
+                try $0.amendment.kind == .repeal
+                    && history.holds(for: before.id, since: $0.commit) { $0?.status.isRepealed == true }
+            })
         {
-            report(.kindMismatch, "\(id) was repealed, and no commit gives the kind repeal")
+            report(.kindMismatch, "\(id) was repealed, and no commit since then gives the kind repeal")
         }
 
         for example in before.examples {
             let now = after.examples.first { $0.id == example.id }
             guard let change = ExampleChange(from: example, to: now) else { continue }
-            let naming = try amendments.filter { $0.amendment.examples.contains(example.id) }
-                .map { (kind: $0.amendment.kind, form: try form($0, example.id)) }
+            let naming = amendments.filter { $0.amendment.examples.contains(example.id) }
             // One trailer can say that the example is no longer covered, and a later one that it was reworded.
-            let kinds = naming.filter { ExampleChange(from: example, to: $0.form) == change }.map(\.kind)
-            if !naming.contains(where: { $0.form?.exampleClass == now?.exampleClass && $0.form?.text == now?.text }) {
+            let kinds = try naming.filter {
+                try history.holds(for: before.id, since: $0.commit) {
+                    ExampleChange(from: example, to: $0?.example(example.id)) == change
+                }
+            }.map(\.amendment.kind)
+            let isNamed = try naming.contains {
+                try history.holds(for: before.id, since: $0.commit) {
+                    let then = $0?.example(example.id)
+                    return then?.exampleClass == now?.exampleClass && then?.text == now?.text
+                }
+            }
+            if !isNamed {
                 report(.exampleUnnamed, "\(example.id) \(change.description), and no commit since then names it")
             } else if !kinds.contains(where: { $0.accepts(change) }) {
-                let names = Set(naming.map(\.kind.rawValue)).sorted().joined(separator: ", ")
+                let names = Set(naming.map(\.amendment.kind.rawValue)).sorted().joined(separator: ", ")
                 report(.kindMismatch, "\(example.id) \(change.description), which the kind \(names) does not allow")
             }
         }

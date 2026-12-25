@@ -46,7 +46,10 @@ struct TestHistory {
 
 extension TemporaryRepository {
     @discardableResult
-    func git(_ arguments: String...) throws -> String {
+    func git(_ arguments: String...) throws -> String { try git(arguments) }
+
+    @discardableResult
+    func git(_ arguments: [String]) throws -> String {
         let git = try #require(findProgram("git", environment: environment))
         var environment = environment
         for name in ["AUTHOR", "COMMITTER"] {

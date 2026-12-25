@@ -6,13 +6,16 @@ struct Builder {
     /// `nil` when git cannot say anything about the repository.
     let git: Git?
 
-    func build(_ set: AxiomSet) throws -> [Finding] {
+    /// For a new set, a file that says it was generated from this folder is taken for one of another repository, unless
+    /// git knew a set here: many repositories have theirs in `axioms/`.
+    func build(_ set: AxiomSet, isNew: Bool = false) throws -> [Finding] {
         guard set.problems.isEmpty, let plan = try plan(for: set) else { return set.problems }
-        let blocked = plan.files.filter { !$0.isOurs }.map {
-            Finding(
-                $0.file.path, .notGenerated,
-                "this file was not generated from `\(set.folder)/`, so it is left alone; move or delete it, then build again")
+        let configuration = Repository.join(set.folder, AxiomSet.configurationName)
+        if isNew, try git?.hasKnown(configuration) != true {
+            let foreign = plan.files.filter { !$0.isMissing }.map(\.file.path) + plan.leftovers
+            guard foreign.isEmpty else { return foreign.map { notGenerated($0, set) } }
         }
+        let blocked = plan.files.filter { !$0.isOurs }.map { notGenerated($0.file.path, set) }
         guard blocked.isEmpty else { return blocked }
         for target in plan.files where target.current != target.file.text { try write(target.file) }
         for path in plan.leftovers {
@@ -23,6 +26,12 @@ struct Builder {
             }
         }
         return plan.leftBehind
+    }
+
+    private func notGenerated(_ path: String, _ set: AxiomSet) -> Finding {
+        Finding(
+            path, .notGenerated,
+            "this file was not generated from the set in `\(set.folder)/`, so it is left alone; move or delete it, then try again")
     }
 
     func staleFiles(of set: AxiomSet) throws -> [Finding] {
@@ -57,10 +66,10 @@ struct Builder {
 
     private struct Plan {
         let files: [Target]
-        /// Files of an earlier build in the places this set writes to. The build deletes them.
+        /// Rule files of an earlier build, by their names and their place. The build deletes them.
         let leftovers: [String]
-        /// Files elsewhere that Claude Code loads and that may be from this set. They can also have come with a
-        /// folder of another repository, so a person decides about them.
+        /// Other generated files that may be from this set. One can also be a copy that somebody made, or have come with
+        /// a folder of another repository, so a person decides about them.
         let leftBehind: [Finding]
     }
 
@@ -86,16 +95,16 @@ struct Builder {
                 try isOurs(regularText(at: path), set) && !targets.contains { repository.isSame($0.file.path, path) }
             }
         }
-        let places = [set.folder, outputs.rulesFolder, (outputs.index as NSString).deletingLastPathComponent]
-        let near = Set(places.flatMap { markdownFiles(in: $0) })
+        let ruleFiles = Set(markdownFiles(in: outputs.rulesFolder).filter { isRuleFile($0, in: outputs.rulesFolder) })
         let loaded = Set(repository.resolve(".claude/rules").map { markdownFiles(in: $0, deep: true) } ?? [])
+        let beside = [set.folder, outputs.rulesFolder, (outputs.index as NSString).deletingLastPathComponent]
+            .flatMap { markdownFiles(in: $0) }
         return Plan(
-            files: targets, leftovers: try earlierFiles(among: near),
-            leftBehind: try earlierFiles(among: loaded.subtracting(near)).map {
-                Finding(
-                    $0, .leftBehind,
-                    "Claude Code loads this file, and an earlier build of this set may have written it; delete it if so",
-                    level: .notice)
+            files: targets, leftovers: try earlierFiles(among: ruleFiles),
+            leftBehind: try earlierFiles(among: loaded.union(beside).subtracting(ruleFiles)).map {
+                let danger = loaded.contains($0) ? "Claude Code loads this file; " : ""
+                return Finding(
+                    $0, .leftBehind, "\(danger)an earlier build of this set may have written it; delete it if so", level: .notice)
             })
     }
 

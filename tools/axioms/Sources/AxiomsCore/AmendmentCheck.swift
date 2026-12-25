@@ -28,9 +28,8 @@ struct AmendmentCheck {
         let trailers = try TrailerReader(history: history, comparison: comparison, folder: folder).read()
         return try uncommitted + notCompared(old, at: revision) + trailers.problems
             + comparison.old.values.sorted { $0.id < $1.id }.flatMap { axiom in
-                try comparison.findings(for: axiom, amendments: trailers.statements.filter { $0.amendment.id == axiom.id }) {
-                    try history.axiom(axiom.id, at: $0.commit)?.example($1)
-                }
+                try comparison.findings(
+                    for: axiom, amendments: trailers.statements.filter { $0.amendment.id == axiom.id }, history: history)
             }
     }
 

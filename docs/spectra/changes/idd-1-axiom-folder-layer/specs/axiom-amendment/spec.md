@@ -35,7 +35,7 @@ An axiom that no longer holds SHALL be repealed by setting `status: repealed` an
 
 ### Requirement: An amendment is recorded in a commit trailer
 
-A change to an axiom that exists at the base SHALL be recorded by a trailer in a commit between the base and `HEAD`, in the form `Axiom-Amendment: <id> <kind> [<example id> ...]`. The kind SHALL be one of four, and the list is closed: `restate` (covers the same cases), `extend` (covers everything it did and more), `narrow` (stops covering some cases), `repeal` (withdrawn). A change is any difference in the axiom's fields after inheritance, its prose or its examples, ignoring white space. White space next to a Chinese or Japanese character SHALL count as none, because wrapping a line there adds a space that no reader sees. A change without a trailer SHALL be reported with code `no-amendment`, and a malformed trailer or an unknown id with code `amendment-form`. An id is known when an axiom, or an example of the axiom, had it at the base, at `HEAD` or in a commit between them; an id that only stands in the text is not. A new axiom SHALL need no trailer. A trailer SHALL say something about its own commit and those before it, never about a later one.
+A change to an axiom that exists at the base SHALL be recorded by a trailer in a commit between the base and `HEAD`, in the form `Axiom-Amendment: <id> <kind> [<example id> ...]`. The kind SHALL be one of four, and the list is closed: `restate` (covers the same cases), `extend` (covers everything it did and more), `narrow` (stops covering some cases), `repeal` (withdrawn). A change is any difference in the axiom's fields after inheritance, its prose or its examples, ignoring white space. White space next to a Chinese or Japanese character SHALL count as none, because wrapping a line there adds a space that no reader sees. A change without a trailer SHALL be reported with code `no-amendment`, and a malformed trailer or an unknown id with code `amendment-form`. An id is known when an axiom, or an example of the axiom, had it at the base, at `HEAD`, in a commit between them, or where a branch of the range began; an id that only stands in the text is not. A new axiom SHALL need no trailer. A trailer SHALL say something about its own commit and those before it, never about a later one.
 
 #### Scenario: A trailer names something that only stands in the text
 
@@ -82,6 +82,16 @@ The correcting commit has to leave the axiom unchanged, and can be empty, becaus
 - **WHEN** `A1` is restated, `A1-v2` is removed with a trailer, that commit is reverted, and `A1-v2` is removed again without one
 - **THEN** `axioms check --base <rev>` reports `example-unnamed` for `A1-v2`
 
+#### Scenario: An older amendment is reverted under a newer one
+
+- **WHEN** `A1-v2` is removed with a trailer, the prose is restated, the first commit is reverted, and `A1-v2` is removed again without a trailer
+- **THEN** `axioms check --base <rev>` reports `example-unnamed` for `A1-v2`
+
+#### Scenario: The base has part of the branch already
+
+- **WHEN** a branch removes `A1-v2` with the right trailer, that commit is also picked onto the base, and the base is merged into the branch
+- **THEN** `axioms check --base <rev>` accepts the branch
+
 #### Scenario: An unrelated amendment follows a wrong trailer
 
 - **WHEN** a commit exempts a case with the trailer `Axiom-Amendment: A1 narrow`, and a later one moves a comma with `Axiom-Amendment: A1 restate`
@@ -94,7 +104,7 @@ The correcting commit has to leave the axiom unchanged, and can be empty, becaus
 
 ### Requirement: Every example an amendment touches is named
 
-An example that exists at the base and at `HEAD` is absent, has the other class, or has different text SHALL be named in a trailer of its axiom, in a commit in which it already is as it is at `HEAD`. One that is not SHALL be reported with code `example-unnamed`. The kind SHALL agree with what happened to the examples, and a disagreement SHALL be reported with code `kind-mismatch`:
+An example that exists at the base and at `HEAD` is absent, has the other class, or has different text SHALL be named in a trailer of its axiom, in a commit in which it is as it is at `HEAD` and since which it has not been otherwise. One that is not SHALL be reported with code `example-unnamed`. The kind SHALL agree with what happened to the examples, and a disagreement SHALL be reported with code `kind-mismatch`:
 
 | Kind | Examples removed | violation to compliant | compliant to violation | Names at least one example |
 |---|---|---|---|---|
@@ -103,9 +113,9 @@ An example that exists at the base and at `HEAD` is absent, has the other class,
 | `narrow` | accepted | accepted | refused | yes, one removed, changed to compliant, or added as compliant |
 | `repeal` | accepted | accepted | accepted | no |
 
-An axiom that is new in the range needs no trailer, but a `narrow` trailer for it SHALL name an example too. The kind `repeal` SHALL be given exactly when the axiom's status changes from `active` to `repealed` in the range; either one without the other SHALL be reported with code `kind-mismatch`.
+An axiom that is new in the range needs no trailer, but a `narrow` trailer for it SHALL name an example too. The kind `repeal` SHALL be given in a commit in which the axiom is repealed and before which it was not, and an axiom that is active at the base and repealed at `HEAD` SHALL have one; either one without the other SHALL be reported with code `kind-mismatch`.
 
-When one axiom has several trailers in the range, an action SHALL be accepted if the kind of one that names the example, in a commit in which the action had been done, accepts it.
+When one axiom has several trailers in the range, an action SHALL be accepted if the kind of one that names the example, in a commit since which the action has stood, accepts it. The same holds for the trailer of a repeal.
 
 #### Scenario: A trailer comes before what it says
 

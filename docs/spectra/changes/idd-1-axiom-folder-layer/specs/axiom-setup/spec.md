@@ -6,7 +6,7 @@ A repository starts an axiom set the same way every time, and people change it t
 
 ### Requirement: Init creates an empty valid set
 
-`axioms init` SHALL create the folder with `axioms.yml` and a `README.md` that explains the fields, the four kinds of amendment and the commands, and SHALL then run the build. The result SHALL pass `axioms check`. It SHALL NOT create any axiom. When the folder already contains `axioms.yml`, or its `README.md` or index exists, it SHALL change nothing, exit 1 and report `exists`. When the first build fails, it SHALL take away what it wrote and report what the build reports.
+`axioms init` SHALL create the folder with `axioms.yml` and a `README.md` that explains the fields, the four kinds of amendment and the commands, and SHALL then run the build. The result SHALL pass `axioms check`. It SHALL NOT create any axiom. When the folder already contains `axioms.yml`, or its `README.md` or index exists, it SHALL change nothing, exit 1 and report `exists`. When git never knew a set in the folder, a rule file that says it was generated from it is that of another repository, and SHALL be reported with code `not-generated`. When the first build fails, it SHALL take away what it wrote and report what the build reports.
 
 #### Scenario: A repository without axioms
 
@@ -17,6 +17,11 @@ A repository starts an axiom set the same way every time, and people change it t
 
 - **WHEN** `axioms init` runs in a repository that already has a set
 - **THEN** it exits 1, reports `exists`, and no file changes
+
+#### Scenario: The rules of another repository are there already
+
+- **WHEN** `.claude/rules/axioms/` was copied from another repository, whose set is in `axioms/` too, and `axioms init` runs
+- **THEN** it exits 1, reports `not-generated`, and no file changes
 
 #### Scenario: The first build fails
 

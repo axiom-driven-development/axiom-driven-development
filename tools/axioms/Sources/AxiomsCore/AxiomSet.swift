@@ -128,7 +128,7 @@ private func readOutputs(
 }
 
 /// Whether the build could write a rule file to this path, on a disk that ignores case as well.
-private func isRuleFile(_ path: String, in folder: String) -> Bool {
+func isRuleFile(_ path: String, in folder: String) -> Bool {
     let (path, folder) = (path.lowercased(), folder.lowercased())
     let name = (path as NSString).lastPathComponent
     guard (path as NSString).deletingLastPathComponent == folder, name.hasSuffix(".md") else { return false }
