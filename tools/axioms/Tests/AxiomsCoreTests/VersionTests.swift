@@ -57,6 +57,8 @@ struct ProcessTests {
     @Test("Many programs at once each give their own output, and all of them end")
     func manyAtOnce() throws {
         let cat = try #require(findProgram("cat", environment: ProcessInfo.processInfo.environment))
+        func openFiles() -> Int { (try? FileManager.default.contentsOfDirectory(atPath: "/dev/fd").count) ?? 0 }
+        let openBefore = openFiles()
         let outputs = Box([Data?](repeating: nil, count: 300))
         let lock = NSLock()
         DispatchQueue.concurrentPerform(iterations: 300) { index in
@@ -64,6 +66,8 @@ struct ProcessTests {
             lock.withLock { outputs.value[index] = output?.standardOutput }
         }
         #expect(outputs.value.indices.allSatisfy { outputs.value[$0] == Data(repeating: UInt8($0 % 256), count: 70_000) })
+        // Other tests run programs meanwhile, so the number is not exact; two files left open by each would be 600.
+        #expect(openFiles() < openBefore + 200)
     }
 
     @Test("A program that cannot be started is an error, and one that fails says so")

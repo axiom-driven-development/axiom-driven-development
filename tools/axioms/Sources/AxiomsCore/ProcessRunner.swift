@@ -25,8 +25,8 @@ func runProcess(
     let group = DispatchGroup()
     group.enter()
     process.terminationHandler = { _ in group.leave() }
-    // One at a time, from the pipes on. On Linux `run` crashes when several threads are in it, and a program that is
-    // started while another one's pipes are being made can inherit them, so that they never end.
+    // One at a time, from the pipes on: on Linux a program that is started while the pipes of another one are being made
+    // can inherit them, and the other one's output does not end before both have ended.
     let (inputPipe, outputPipe, errorPipe) = try startLock.withLock {
         let pipes = (Pipe(), Pipe(), Pipe())
         process.standardInput = pipes.0
@@ -51,14 +51,21 @@ func runProcess(
     }
     group.enter()
     Thread.detachNewThread {
-        errors.value = errorPipe.fileHandleForReading.readDataToEndOfFile()
+        errors.value = readAndClose(errorPipe)
         group.leave()
     }
-    let output = outputPipe.fileHandleForReading.readDataToEndOfFile()
+    let output = readAndClose(outputPipe)
     group.wait()
     return ProcessOutput(
         status: process.terminationReason == .exit ? process.terminationStatus : 128 + process.terminationStatus,
         standardOutput: output, standardError: String(decoding: errors.value, as: UTF8.self))
+}
+
+/// The pipe is closed here and not left to its deinit. On Linux the finished process keeps it for a while, and Foundation
+/// crashes when it starts a program while well over a thousand files are open.
+private func readAndClose(_ pipe: Pipe) -> Data {
+    defer { try? pipe.fileHandleForReading.close() }
+    return pipe.fileHandleForReading.readDataToEndOfFile()
 }
 
 /// Written by one thread and read by another after a `DispatchGroup` has joined them.
