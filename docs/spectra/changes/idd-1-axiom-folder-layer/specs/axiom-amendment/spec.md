@@ -80,12 +80,12 @@ When one axiom has several trailers in the range, an action SHALL be accepted if
 
 ### Requirement: The check says what it did not verify
 
-`axioms check --base` SHALL list, as notices that do not change the exit code, each amended axiom whose remaining examples a reader has to judge against the new wording, and each amended axiom that had no example at the base. It SHALL NOT state that coverage is preserved.
+`axioms check --base` SHALL list, as notices that do not change the exit code, each amended axiom whose remaining examples a reader has to judge against the new wording, with code `judge-examples`, and each amended axiom that had no example at the base, with code `no-base-example`. It SHALL NOT state that coverage is preserved.
 
 #### Scenario: A principle without examples is amended
 
 - **WHEN** `P1` has no examples and is amended with `Axiom-Amendment: P1 restate`
-- **THEN** the check exits 0 and prints a notice that no example was available for `P1`
+- **THEN** the check exits 0 and prints a `no-base-example` notice for `P1`
 
 ### Requirement: A base that cannot be read stops the check
 

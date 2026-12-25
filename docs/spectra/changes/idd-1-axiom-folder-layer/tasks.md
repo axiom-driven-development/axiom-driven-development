@@ -1,12 +1,12 @@
 ## 0. Defaults
 
-- [ ] 0.1 The owner confirms or changes the six entries of the design section Defaults awaiting the maintainer; verification: a decision comment on issue #1 answers each of the six.
+- [ ] 0.1 The owner confirms or changes the six entries of the design section Defaults of this proposal; verification: a decision comment on issue #1 answers each of the six.
 
 ## 1. Reading an axiom set
 
-- [ ] 1.1 [after: 0.1] Create the Swift package with the `axioms` executable, the problem format (`<file>: <code>: <message>`, `--json`, exit codes 0, 1 and 2) and pandoc discovery; verification: tests for every scenario of "Files are read through pandoc", run with a `PATH` that lacks pandoc.
+- [ ] 1.1 [after: 0.1] Create the Swift package with the `axioms` executable, the problem and notice formats (`<file>: <code>: <message>`, `<file>: notice: <code>: <message>`, `--json`, exit codes 0, 1 and 2) and pandoc discovery; verification: tests for every scenario of "Files are read through pandoc", run with a `PATH` that lacks pandoc.
 - [ ] 1.2 [after: 1.1] Load `axioms.yml`, the axiom files and the inherited folder fields into one model (design: One qmd file per axiom is the only source); verification: tests for every scenario, the id table and the id order of "An axiom set is a visible folder described by axioms.yml", "Each axiom is one qmd file with a closed set of fields" and "Folder fields are inherited the way Quarto inherits them" (design: Ids allow insertion without renumbering).
-- [ ] 1.3 [after: 1.2] Report derivation and example problems; verification: tests for every scenario of "Derivation agrees with kind and has no cycle" and "Examples are blocks with fixed ids".
+- [ ] 1.3 [after: 1.2] Report derivation and example problems; verification: tests for every scenario of "Derivation agrees with kind and has no cycle", "A rule without a parent is accepted and listed" (design: A rule may stand without a parent, and the check lists it) and "Examples are blocks with fixed ids".
 
 ## 2. Generated layers
 

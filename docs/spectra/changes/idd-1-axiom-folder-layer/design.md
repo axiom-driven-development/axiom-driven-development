@@ -38,6 +38,10 @@ It must be outside hidden directories. `axioms/axioms.yml` holds the two output 
 
 There are two kinds, `principle` and `rule`. Kind is not computed from depth: depths on different branches are not comparable, so ranking by depth gives arbitrary results. A principle outranks a rule when they conflict. A conflict inside one kind is a defect, repaired by narrowing one of the two. The generated rule file states this, because Claude Code itself applies no order.
 
+### A rule may stand without a parent, and the check lists it
+
+A rule is often written right after something went wrong, before the principle behind it is clear. Refusing such a rule would make people write an empty principle to satisfy the tool. The rule is therefore valid, and every check lists it, so the missing principle stays visible. It is a notice and not a problem, because a repository in this state is still usable and its continuous integration has to pass.
+
 ### The amendment record is a commit trailer
 
 The text of an axiom says what holds now, and history belongs to version control, so the record of a change goes in the commit: `Axiom-Amendment: A2 narrow A2-v1`. git reads trailers natively. Alternatives: a field in the axiom file puts history back into the document; a separate change log is a second hand-kept file.
@@ -50,14 +54,14 @@ An example that disappears, changes class or changes wording must be named in th
 
 An id is capital letters and a number, with one optional suffix: `A2`, then `A2-1` for one inserted after it. The device follows Article 10 of the Central Regulation Standard Act of Taiwan, which keeps the number of a deleted article and numbers an inserted one after its predecessor.
 
-### Defaults awaiting the maintainer
+### Defaults of this proposal
 
-The maintainer has settled the source format and the amendment rule. The following are this proposal's defaults; each can change without touching the two settled points.
+The maintainer has settled the source format and the amendment rule. The following are this proposal's defaults; each can change without touching the two settled points. The second one changed on 2026-12-25 from "a rule must derive from at least one axiom"; the note of that date on issue #1 records the maintainer's answer.
 
 | Default | Alternative |
 |---|---|
 | Two kinds, `principle` and `rule` | a third kind above principle |
-| A rule must derive from at least one axiom | allow a rule with no parent |
+| A rule may have no parent, and every check lists it | refuse a rule with no parent |
 | The amendment record is a commit trailer | a field in the file, or a change log |
 | Every rule has at least one violation and one compliant example | examples optional, unchecked amendments reported |
 | Rule files go to `.claude/rules/axioms/` | the top level of `.claude/rules/` |
@@ -67,7 +71,7 @@ The maintainer has settled the source format and the amendment rule. The followi
 
 **Behavior.** `axioms init` creates a folder that passes `axioms check`. `axioms build` writes the index and rule files. `axioms check` exits 0 when the set is valid and current, 1 when it found problems, and 2 when it could not run. `axioms check --base <rev>` also checks amendments between that revision and `HEAD`.
 
-**Interface.** Every problem is one line on standard error: `<file>: <code>: <message>`, where `<code>` is one of the codes named in the specs. `--json` prints the same problems as a JSON array on standard output.
+**Interface.** Every problem is one line on standard error: `<file>: <code>: <message>`, where `<code>` is one of the codes named in the specs. A notice is one line in the form `<file>: notice: <code>: <message>` and never changes the exit code. `--json` prints problems and notices as one JSON array on standard output, each with a `level` of `problem` or `notice`.
 
 **Failure modes.** Missing pandoc, an unreadable folder, an unknown base revision and a shallow clone without the base are exit 2, never exit 0. Generated files are replaced only when they carry the marker line; a file without it is refused and left alone.
 

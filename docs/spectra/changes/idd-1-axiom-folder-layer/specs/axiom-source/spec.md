@@ -32,7 +32,7 @@ Every `.qmd` file in the folder or a subfolder SHALL define exactly one axiom, i
 | `id` | yes | matches `^[A-Z]+[1-9][0-9]*(-[1-9][0-9]*)?$`, unique in the set |
 | `kind` | yes | `principle` or `rule` |
 | `one_liner` | yes | one line of inline Markdown, at most 200 characters |
-| `derives_from` | for a rule | list of ids |
+| `derives_from` | no | list of ids |
 | `when` | no | list of situations in which the axiom is to be read |
 | `paths` | no | list of glob patterns the axiom applies to |
 | `scope` | no | free text naming where the axiom holds |
@@ -94,7 +94,7 @@ The `axiom` map of a `_metadata.yml` SHALL apply to every axiom file in that fol
 
 ### Requirement: Derivation agrees with kind and has no cycle
 
-A rule SHALL derive from at least one axiom, and each parent SHALL be a principle or a rule. A principle SHALL derive only from principles, and an empty list is valid for it. Every id in `derives_from` SHALL exist in the set. An active axiom SHALL NOT derive from a repealed one. The graph SHALL have no cycle. Violations SHALL be reported with the codes `no-parent`, `parent-kind`, `unknown-parent`, `repealed-parent` and `cycle`.
+Each parent of a rule SHALL be a principle or a rule. A principle SHALL derive only from principles. An absent or empty `derives_from` is valid for both kinds. Every id in `derives_from` SHALL exist in the set. An active axiom SHALL NOT derive from a repealed one. The graph SHALL have no cycle. Violations SHALL be reported with the codes `parent-kind`, `unknown-parent`, `repealed-parent` and `cycle`.
 
 #### Scenario: A principle derives from a rule
 
@@ -110,6 +110,25 @@ A rule SHALL derive from at least one axiom, and each parent SHALL be a principl
 
 - **WHEN** `A1` derives from `A2` and `A2` derives from `A1`
 - **THEN** `axioms check` reports `cycle` naming both ids
+
+### Requirement: A rule without a parent is accepted and listed
+
+An active rule with no parent SHALL be valid. Every run of `axioms check` SHALL list each such rule as a notice with code `no-parent`, until the rule names a parent or is repealed. The notice SHALL NOT change the exit code. A principle without a parent, and a repealed rule, SHALL NOT be listed.
+
+#### Scenario: A rule is written before its principle
+
+- **WHEN** active rule `A1` has no `derives_from`, and the set is otherwise valid and current
+- **THEN** `axioms check` exits 0 and prints a `no-parent` notice for `A1`
+
+#### Scenario: The rule gains a parent
+
+- **WHEN** principle `P1` is added and `A1` lists it in `derives_from`
+- **THEN** `axioms check` prints no `no-parent` notice for `A1`
+
+#### Scenario: A principle stands on its own
+
+- **WHEN** principle `P1` has no `derives_from`
+- **THEN** `axioms check` prints no `no-parent` notice for `P1`
 
 ### Requirement: Examples are blocks with fixed ids
 

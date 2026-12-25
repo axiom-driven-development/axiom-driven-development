@@ -20,7 +20,7 @@ A repository starts an axiom set the same way every time, and people change it t
 
 ### Requirement: The init skill sets up a repository and adds its first axioms
 
-The `axiom-init` skill SHALL run `axioms init`, SHALL look for checks in the repository that read `.claude/rules/` and show the user any that read only its top level before choosing `rules_dir`, and SHALL offer to write axioms the user states. It SHALL NOT invent an axiom, and SHALL NOT move or rewrite existing rule files without the user's agreement.
+The `axiom-init` skill SHALL run `axioms init`, SHALL look for checks in the repository that read `.claude/rules/` and show the user any that read only its top level before choosing `rules_dir`, and SHALL offer to write axioms the user states. It SHALL NOT invent an axiom, including a principle to stand above a rule the user states, and SHALL NOT move or rewrite existing rule files without the user's agreement.
 
 #### Scenario: The repository already has hand-written rules
 
@@ -31,6 +31,11 @@ The `axiom-init` skill SHALL run `axioms init`, SHALL look for checks in the rep
 
 - **WHEN** the user asks only for the folder
 - **THEN** the skill stops after `axioms check` passes and creates no axiom file
+
+#### Scenario: The user states a rule and no principle
+
+- **WHEN** the user states one rule and names no principle behind it
+- **THEN** the skill writes the rule without `derives_from`, shows the `no-parent` notice, and creates no principle
 
 ### Requirement: The amend skill takes an amendment through every layer
 

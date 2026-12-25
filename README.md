@@ -25,4 +25,7 @@ claude plugin install axiom-driven-dev@axiom-driven-development
 
 - **IDD**（[issue-driven-development](https://github.com/PsychQuant/issue-driven-development)）管一件工作從 issue 到結案；ADD 管那件工作必須遵守哪些公理。
 - **SDD**（Spectra）的 spec 寫一個能力做什麼；ADD 的公理寫無論做哪個能力都必須成立的事。
-- **[che-axiom-systems](https://github.com/PsychQuant/che-axiom-systems)** 是一套具體的公理（獨立於開發的領域知識），不是 ADD 的一部分。
+
+## 例子
+
+- **[che-axiom-systems](https://github.com/axiom-driven-development/che-axiom-systems)**：領域知識的公理，例如統計、APA、決策理論。它之於 ADD，就像 mathlib 之於 Lean：是一套公理的內容，不是方法本身。用 ADD 不必安裝它，你也可以建立自己的。它目前用自己的 YAML 與 Markdown 格式，還沒有轉成 ADD 的格式，所以寫法先不要照著做。
