@@ -51,3 +51,24 @@ struct FingerprintTests {
         #expect(try prose(left) != prose(right))
     }
 }
+
+@Suite("Programs that are run")
+struct ProcessTests {
+    @Test("Many programs at once each give their own output, and all of them end")
+    func manyAtOnce() throws {
+        let cat = try #require(findProgram("cat", environment: ProcessInfo.processInfo.environment))
+        let outputs = Box([Data?](repeating: nil, count: 300))
+        let lock = NSLock()
+        DispatchQueue.concurrentPerform(iterations: 300) { index in
+            let output = try? runProcess([cat], input: Data(repeating: UInt8(index % 256), count: 70_000), environment: [:])
+            lock.withLock { outputs.value[index] = output?.standardOutput }
+        }
+        #expect(outputs.value.indices.allSatisfy { outputs.value[$0] == Data(repeating: UInt8($0 % 256), count: 70_000) })
+    }
+
+    @Test("A program that cannot be started is an error, and one that fails says so")
+    func failures() throws {
+        #expect(throws: (any Error).self) { try runProcess(["/nowhere/program"], environment: [:]) }
+        #expect(try runProcess(["/bin/sh", "-c", "echo no >&2; exit 3"], environment: [:]).status == 3)
+    }
+}

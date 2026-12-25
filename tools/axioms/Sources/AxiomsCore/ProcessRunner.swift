@@ -6,6 +6,8 @@ struct ProcessOutput: Sendable {
     let standardError: String
 }
 
+private let startLock = NSLock()
+
 /// Runs a program and waits for it. The three pipes are served at once, so none of them can fill up and block.
 /// They have threads of their own: many of these can wait at once, and a shared pool could have none left for them.
 func runProcess(
@@ -19,20 +21,25 @@ func runProcess(
     process.arguments = Array(command.dropFirst())
     process.environment = environment
     if let directory { process.currentDirectoryURL = directory }
-    let (inputPipe, outputPipe, errorPipe) = (Pipe(), Pipe(), Pipe())
-    process.standardInput = inputPipe
-    process.standardOutput = outputPipe
-    process.standardError = errorPipe
     // `waitUntilExit` would run the run loop of this thread, which may be one that has none of its own.
     let group = DispatchGroup()
     group.enter()
     process.terminationHandler = { _ in group.leave() }
-    do {
-        try process.run()
-    } catch {
-        process.terminationHandler = nil
-        group.leave()
-        throw error
+    // One at a time, from the pipes on. On Linux `run` crashes when several threads are in it, and a program that is
+    // started while another one's pipes are being made can inherit them, so that they never end.
+    let (inputPipe, outputPipe, errorPipe) = try startLock.withLock {
+        let pipes = (Pipe(), Pipe(), Pipe())
+        process.standardInput = pipes.0
+        process.standardOutput = pipes.1
+        process.standardError = pipes.2
+        do {
+            try process.run()
+        } catch {
+            process.terminationHandler = nil
+            group.leave()
+            throw error
+        }
+        return pipes
     }
 
     let errors = Box(Data())
