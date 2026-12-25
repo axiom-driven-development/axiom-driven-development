@@ -89,6 +89,27 @@ struct PandocTests {
         #expect(problems.first?.file == "axioms/A1.qmd")
     }
 
+    // spectra-scenario: axiom-source / A header tries to name a pandoc filter
+    // The header becomes part of a pandoc defaults file, in which `filters` names programs to run. YAML takes each
+    // of these characters for the end of a line, so text after one could leave the indentation it was put in.
+    @Test(
+        "A header cannot make pandoc run a program",
+        arguments: ["\r", "\u{85}", "\u{2028}", "\u{2029}", "\u{0B}", "\u{0C}"])
+    func noInjection(lineBreak: String) throws {
+        let repository = try TemporaryRepository()
+        let proof = repository.url("proof").path
+        try repository.write("filter.lua", "io.open('\(proof)', 'w'):write('ran'):close()\nreturn {}\n")
+        let attack = "scope: x\(lineBreak)filters: ['\(repository.url("filter.lua").path)']\(lineBreak)"
+        try repository.write("axioms/A1.qmd", axiom("A1", extra: attack))
+        try repository.write("axioms/_metadata.yml", "axiom:\n  \(attack)\n")
+        let result = repository.run("check")
+        #expect(repository.read("proof") == nil)
+        #expect(Set(result.findings.with(.field).map(\.file)) == ["axioms/A1.qmd", "axioms/_metadata.yml"])
+        try repository.write("axioms/axioms.yml", TemporaryRepository.configuration + attack)
+        #expect(repository.run("check").findings.codes.contains(.configKey))
+        #expect(repository.read("proof") == nil)
+    }
+
     @Test("A file without a header is reported")
     func noHeader() throws {
         let repository = try TemporaryRepository(["axioms/A1.qmd": "Only prose.\n"])

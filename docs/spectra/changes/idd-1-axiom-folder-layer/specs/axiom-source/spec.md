@@ -166,7 +166,7 @@ An example SHALL be a fenced div with exactly one of the classes `violation` and
 
 ### Requirement: Files are read through pandoc
 
-The tool SHALL read headers and blocks from pandoc's JSON output. Pandoc reads the strings of a header as Markdown, which removes the `*` and `_` of a glob pattern and the `- ` at the beginning of a line, so the tool SHALL keep every header string as it is written, except white space at its ends. It SHALL use `pandoc` from `PATH`, and when that is absent `quarto pandoc`. With neither, every command that reads axioms SHALL exit 2 with code `no-pandoc` and a message that says how to install pandoc.
+The tool SHALL read headers and blocks from pandoc's JSON output. Pandoc reads the strings of a header as Markdown, which removes the `*` and `_` of a glob pattern and the `- ` at the beginning of a line, so the tool SHALL keep every header string as it is written, except white space at its ends. Nothing in an axiom file SHALL make pandoc run a program or read another file. It SHALL use `pandoc` from `PATH`, and when that is absent `quarto pandoc`. With neither, every command that reads axioms SHALL exit 2 with code `no-pandoc` and a message that says how to install pandoc.
 
 #### Scenario: Neither program is installed
 
@@ -177,6 +177,11 @@ The tool SHALL read headers and blocks from pandoc's JSON output. Pandoc reads t
 
 - **WHEN** an axiom has `paths: ["src/*_a_*.md", "**/__init__.py"]`
 - **THEN** the generated rule file carries both patterns unchanged
+
+#### Scenario: A header tries to name a pandoc filter
+
+- **WHEN** a header holds a carriage return, or another character that YAML takes for a line break, followed by `filters:` and a program
+- **THEN** the program does not run and `axioms check` reports `field`
 
 #### Scenario: Only quarto is installed
 

@@ -36,7 +36,7 @@ struct FieldTests {
         #expect(repository.problems().isEmpty)
     }
 
-    // spectra-scenario: axiom-source / Each axiom is one qmd file with a closed set of fields / ids
+    // spectra-scenario: axiom-source / A quarto key beside the axiom map / ids
     @Test(
         "Ids follow one form",
         arguments: [
@@ -47,7 +47,7 @@ struct FieldTests {
         #expect((AxiomID(id) != nil) == accepted)
     }
 
-    // spectra-scenario: axiom-source / Each axiom is one qmd file with a closed set of fields / id order
+    // spectra-scenario: axiom-source / A quarto key beside the axiom map / id order
     @Test("Ids are ordered by letters, number and suffix")
     func idOrder() throws {
         let ids = try ["A10", "A2-1", "P1", "A2", "A2-10", "A2-9", "A99999999999999999999"]

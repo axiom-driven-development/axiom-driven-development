@@ -20,7 +20,7 @@ A repository starts an axiom set the same way every time, and people change it t
 
 ### Requirement: The init skill sets up a repository and adds its first axioms
 
-The `axiom-init` skill SHALL run `axioms init`, SHALL look for checks in the repository that read `.claude/rules/` and show the user any that read only its top level before choosing `rules_dir`, and SHALL offer to write axioms the user states. It SHALL NOT invent an axiom, including a principle to stand above a rule the user states, and SHALL NOT move or rewrite existing rule files without the user's agreement. Claude Code loads a rule file with `paths` only when it opens a matching file, so the skill SHALL give no `paths` to an axiom about deleting, moving or running files.
+The `axiom-init` skill SHALL run `axioms init`, SHALL look for checks in the repository that read `.claude/rules/` and show the user any that read only its top level before choosing `rules_dir`, and SHALL offer to write axioms the user states. It SHALL NOT invent an axiom, including a principle to stand above a rule the user states, and SHALL NOT move or rewrite existing rule files without the user's agreement. Claude Code loads a rule file with `paths` only when it reads, edits or writes a matching file, so the skill SHALL give no `paths` to an axiom about deleting, moving, running or creating files.
 
 #### Scenario: The repository already has hand-written rules
 

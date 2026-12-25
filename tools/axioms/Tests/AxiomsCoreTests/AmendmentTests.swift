@@ -290,7 +290,7 @@ struct TouchedExampleTests {
         #expect(history.problems() == [.kindMismatch])
     }
 
-    // spectra-scenario: axiom-amendment / Every example an amendment touches is named / narrowing the measurement rule
+    // spectra-scenario: axiom-amendment / A repeal is announced but the axiom stays active / narrowing the measurement rule
     @Test("The measurement rule is narrowed")
     func measurementRule() throws {
         func rule(_ line: String, old: (String, String) -> String) -> String {

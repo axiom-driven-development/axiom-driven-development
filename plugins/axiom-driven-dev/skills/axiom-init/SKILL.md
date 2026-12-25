@@ -26,7 +26,7 @@ with a note when its condition says to skip it. A task that waits for the user s
 |---|---------|------|-----------|
 | 1 | Check that the axioms tool runs | mechanical | never |
 | 2 | Read the rules and checks the repository already has | judgment | never |
-| 3 | Create the set | mechanical | `axioms/axioms.yml` exists already |
+| 3 | Create the set | mechanical | the folder of the set has an `axioms.yml` already |
 | 4 | **Write the axioms the user stated** | **judgment** | the user stated none |
 | 5 | Build, check, and read the result | verification | never |
 
@@ -68,16 +68,18 @@ For each axiom:
 2. **Id.** Capital letters and the next free number. Follow the ids in the set; in an empty one use `P1` for a principle
    and `A1` for a rule.
 3. **One line.** What to do, in the user's language and as close to their words as a rule can be. Claude Code reads this
-   line in every session and nothing else of the axiom, so it has to stand on its own.
+   line in every session and nothing else of the axiom, so it has to stand on its own: "me" becomes "the user".
 4. **Text.** Why the axiom exists and how to follow it: the event the user described, if they described one. Write only
-   what the user said or what you read in the repository. If they gave no reason, write none, and say so in the report.
+   what the user said or what you read in the repository. If they gave no reason, write only how to follow it, and say so in the
+   report. A detail you added is yours, and the report says so.
 5. **Examples**, for a rule: one `.violation` and one `.compliant`. Take the violation from what happened, when
    something did. A case that the user did not describe is yours, and the report says so.
 6. **`derives_from`** only for an axiom that is in the set and that the user confirms it follows from. Otherwise leave
    it out.
-7. **`paths`** only when the axiom is about reading or editing certain files. Claude Code loads such a line when it
-   opens a matching file, and not when a command deletes, moves or runs one. A rule about those has no `paths`; its line
-   is then loaded in every session. The place where something once happened is not a limit: ask when the user did not
+7. **`paths`** only when the axiom is about changing files that exist in certain places. Claude Code loads such a line
+   when it reads, edits or writes a matching file. It does not when a command deletes, moves or runs one, and for a new
+   file the line comes after the content was written. So a rule about deleting, moving, running or creating files has no
+   `paths`; its line is then loaded in every session. The place where something once happened is not a limit: ask when the user did not
    say which files they mean.
 8. **`when`**, if the user named a situation in which the axiom is to be read. The index lists it.
 

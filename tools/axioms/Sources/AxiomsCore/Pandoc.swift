@@ -27,6 +27,8 @@ final class Pandoc: @unchecked Sendable {
         case invalid(String)
     }
 
+    private static let otherLineBreaks: Set<Unicode.Scalar> = ["\r", "\u{0B}", "\u{0C}", "\u{85}", "\u{2028}", "\u{2029}"]
+
     private let command: [String]
     private let environment: [String: String]
     private let lock = NSLock()
@@ -52,6 +54,11 @@ final class Pandoc: @unchecked Sendable {
     /// second time as a header, because pandoc warns of a repeated key only there.
     func header(_ yaml: String) throws -> Header {
         if let known = lock.withLock({ headers[yaml] }) { return known }
+        // A defaults file can also name programs to run. The header is kept apart from that by its indentation alone,
+        // so it must not hold a character other than a line feed that YAML takes for the end of a line.
+        guard !yaml.unicodeScalars.contains(where: { Self.otherLineBreaks.contains($0) }) else {
+            return .invalid("it holds a line break that is not a line feed")
+        }
         func nested(_ name: String, by indent: String) -> String {
             "\(name):\n" + yaml.parts(at: "\n", keepingEmpty: true).map { "\(indent)\($0)\n" }.joined()
         }

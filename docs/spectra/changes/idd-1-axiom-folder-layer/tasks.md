@@ -23,7 +23,12 @@
 
 - [ ] 4.1 [after: 2.3] Add the launcher `axioms`; verification for "The plugin finds the tool or says how to get it": a test runs it with no binary installed and checks exit code 2 and the printed instructions.
 - [ ] 4.2 [after: 4.1] Write the `axiom-init` skill; verification: content review against "The init skill sets up a repository and adds its first axioms", and one run in a temporary repository that holds hand-written rules.
+  - spectra-exclude: axiom-setup / The repository already has hand-written rules | the text of a skill is read by a model, so no automatic test observes it; checked by reading the skill against the scenario, and by a trial run on 2026-12-25
+  - spectra-exclude: axiom-setup / The user states no axiom | the text of a skill is read by a model, so no automatic test observes it; checked by reading the skill against the scenario
+  - spectra-exclude: axiom-setup / The axiom forbids deleting files | the text of a skill is read by a model, so no automatic test observes it; checked by reading the skill against the scenario, and by a trial run on 2026-12-25
+  - spectra-exclude: axiom-setup / The user states a rule and no principle | the text of a skill is read by a model, so no automatic test observes it; checked by reading the skill against the scenario, and by a trial run on 2026-12-25
 - [ ] 4.3 [after: 3.2, 4.1] Write the `axiom-amend` skill; verification: content review against "The amend skill takes an amendment through every layer", and one run of the measurement example that ends with `axioms check --base` passing.
+  - spectra-exclude: axiom-setup / A rewording changes a verdict | the text of a skill is read by a model, so no automatic test observes it; checked by reading the skill against the scenario, and by a trial run on 2026-12-25
 
 ## 5. Repository
 
