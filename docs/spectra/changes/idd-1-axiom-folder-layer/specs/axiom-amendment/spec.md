@@ -6,7 +6,7 @@ Axioms are amended in place, like statutes, with one current text and the old te
 
 ### Requirement: An axiom file is never deleted and an id is never reused
 
-An axiom that no longer holds SHALL be repealed by setting `status: repealed` and `replaced_by`, and its file SHALL stay. With `--base`, an id present at the base and absent at `HEAD` SHALL be reported with code `id-removed`. Returning a repealed axiom to `active` SHALL be reported with code `id-revived`.
+An axiom that no longer holds SHALL be repealed by setting `status: repealed` and `replaced_by`, and its file SHALL stay. `--base` SHALL compare the commits of the base and `HEAD`, not the working tree. With it, an id present at the base and absent at `HEAD` SHALL be reported with code `id-removed`. Returning a repealed axiom to `active` SHALL be reported with code `id-revived`.
 
 #### Scenario: A file is deleted
 
@@ -20,7 +20,7 @@ An axiom that no longer holds SHALL be repealed by setting `status: repealed` an
 
 ### Requirement: An amendment is recorded in a commit trailer
 
-A change to an axiom that exists at the base SHALL be recorded by a trailer in a commit between the base and `HEAD`, in the form `Axiom-Amendment: <id> <kind> [<example id> ...]`. The kind SHALL be one of four, and the list is closed: `restate` (covers the same cases), `extend` (covers everything it did and more), `narrow` (stops covering some cases), `repeal` (withdrawn). A change is any difference in the axiom's fields after inheritance, its prose or its examples, ignoring white space. A change without a trailer SHALL be reported with code `no-amendment`, and a malformed trailer or an unknown id with code `amendment-form`. A new axiom SHALL need no trailer.
+A change to an axiom that exists at the base SHALL be recorded by a trailer in a commit between the base and `HEAD`, in the form `Axiom-Amendment: <id> <kind> [<example id> ...]`. The kind SHALL be one of four, and the list is closed: `restate` (covers the same cases), `extend` (covers everything it did and more), `narrow` (stops covering some cases), `repeal` (withdrawn). A change is any difference in the axiom's fields after inheritance, its prose or its examples, ignoring white space. White space next to a Chinese or Japanese character SHALL count as none, because wrapping a line there adds a space that no reader sees. A change without a trailer SHALL be reported with code `no-amendment`, and a malformed trailer or an unknown id with code `amendment-form`. A new axiom SHALL need no trailer.
 
 #### Scenario: Prose is edited without a trailer
 
@@ -30,6 +30,11 @@ A change to an axiom that exists at the base SHALL be recorded by a trailer in a
 #### Scenario: Only white space differs
 
 - **WHEN** a paragraph of `A1` is re-wrapped and nothing else changes
+- **THEN** `axioms check --base <rev>` accepts it without a trailer
+
+#### Scenario: A Chinese paragraph is re-wrapped
+
+- **WHEN** a paragraph of Chinese text in `A1` gains a line break and nothing else changes
 - **THEN** `axioms check --base <rev>` accepts it without a trailer
 
 #### Scenario: An axiom is inserted between two others
@@ -80,12 +85,22 @@ When one axiom has several trailers in the range, an action SHALL be accepted if
 
 ### Requirement: The check says what it did not verify
 
-`axioms check --base` SHALL list, as notices that do not change the exit code, each amended axiom whose remaining examples a reader has to judge against the new wording, with code `judge-examples`, and each amended axiom that had no example at the base, with code `no-base-example`. It SHALL NOT state that coverage is preserved.
+`axioms check --base` SHALL list, as notices that do not change the exit code, each amended axiom whose remaining examples a reader has to judge against the new wording, with code `judge-examples`, and each amended axiom that had no example at the base, with code `no-base-example`. It SHALL also list what it did not compare: changes to the folder that are not committed, with code `uncommitted`; a base without this set, with code `no-base-set`; and a file at the base whose id cannot be read, with code `unreadable-base`. It SHALL NOT state that coverage is preserved.
 
 #### Scenario: A principle without examples is amended
 
 - **WHEN** `P1` has no examples and is amended with `Axiom-Amendment: P1 restate`
 - **THEN** the check exits 0 and prints a `no-base-example` notice for `P1`
+
+#### Scenario: The amendment is not committed yet
+
+- **WHEN** `A1` is edited in the working tree and not committed
+- **THEN** `axioms check --base <rev>` prints an `uncommitted` notice
+
+#### Scenario: The base has no set
+
+- **WHEN** the set was created after the base revision
+- **THEN** `axioms check --base <rev>` exits 0 and prints a `no-base-set` notice
 
 ### Requirement: A base that cannot be read stops the check
 

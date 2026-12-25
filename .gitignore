@@ -6,3 +6,6 @@
 
 # Spectra app data
 .spectra/
+
+# Swift build output
+.build/

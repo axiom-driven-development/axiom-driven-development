@@ -1,0 +1,159 @@
+import Foundation
+import Testing
+
+@testable import AxiomsCore
+
+@Suite("An axiom set is a visible folder described by axioms.yml")
+struct SetFolderTests {
+    // spectra-scenario: axiom-source / The folder is inside a hidden directory
+    @Test("A folder inside a hidden directory is refused")
+    func hiddenFolder() throws {
+        let repository = try TemporaryRepository([
+            ".claude/axioms/axioms.yml": TemporaryRepository.configuration
+        ])
+        let result = repository.run("check", "--dir", ".claude/axioms")
+        #expect(result.exitCode == 2)
+        #expect(result.findings.codes == [.hiddenDir])
+    }
+
+    @Test("A repository that itself lies under a hidden directory is not refused")
+    func hiddenAncestor() throws {
+        let outer = try TemporaryRepository(withSet: false)
+        try outer.write(".work/repo/.git/HEAD", "")
+        try outer.write(".work/repo/axioms/axioms.yml", TemporaryRepository.configuration)
+        #expect(!outer.run("check", in: ".work/repo").findings.codes.contains(.hiddenDir))
+    }
+
+    @Test("An axiom in a hidden subfolder is reported")
+    func hiddenSubfolder() throws {
+        let repository = try TemporaryRepository(["axioms/.old/P1.qmd": axiom("P1", kind: "principle")])
+        #expect(repository.problems().codes == [.hiddenDir])
+    }
+
+    // spectra-scenario: axiom-source / An unknown key in axioms.yml
+    @Test("An unknown key in axioms.yml is reported by name")
+    func unknownKey() throws {
+        let repository = try TemporaryRepository([
+            "axioms/axioms.yml": TemporaryRepository.configuration + "rule_dir: x\n"
+        ])
+        let result = repository.run("check")
+        #expect(result.exitCode == 1)
+        #expect(result.findings.with(.configKey).first?.message.contains("rule_dir") == true)
+    }
+
+    @Test(
+        "A missing key or an unusable value in axioms.yml is reported",
+        arguments: [
+            "index: a.md\nrules_dir: r\n", "format: 2\nindex: a.md\nrules_dir: r\n",
+            "format: 1\nindex: [a.md]\nrules_dir: r\n", "format: 1\nindex: a.md\n",
+            "format: 1\nindex: r/axioms.md\nrules_dir: r\n", "format: 1\nindex: a.md\nrules_dir: \"\"\n",
+            "just text\n", "",
+        ])
+    func badConfiguration(text: String) throws {
+        let repository = try TemporaryRepository(["axioms/axioms.yml": text])
+        let result = repository.run("check")
+        #expect(result.exitCode == 1)
+        #expect(Set(result.findings.codes) == [.configKey])
+    }
+
+    // spectra-scenario: axiom-source / An output path leaves the repository
+    @Test(
+        "An output path that leaves the repository is refused and nothing is written",
+        arguments: ["../INDEX.md", "/tmp/INDEX.md", "docs/../../INDEX.md"])
+    func outsideRepository(index: String) throws {
+        let repository = try TemporaryRepository([
+            "axioms/axioms.yml": "format: 1\nindex: \(index)\nrules_dir: .claude/rules/axioms\n",
+            "axioms/P1.qmd": axiom("P1", kind: "principle"),
+        ])
+        let before = repository.snapshot()
+        let result = repository.run("build")
+        #expect(result.exitCode == 1)
+        #expect(result.findings.codes == [.outsideRepo])
+        #expect(repository.snapshot() == before)
+    }
+
+    // spectra-scenario: axiom-source / An output path leaves the repository through a link
+    @Test("A link that leads out of the repository is refused")
+    func outsideThroughLink() throws {
+        let other = try TemporaryRepository(withSet: false)
+        let repository = try TemporaryRepository([
+            "axioms/axioms.yml": "format: 1\nindex: axioms/INDEX.md\nrules_dir: rules\n",
+            "axioms/P1.qmd": axiom("P1", kind: "principle"),
+        ])
+        try FileManager.default.createSymbolicLink(at: repository.url("rules"), withDestinationURL: other.root)
+        let result = repository.run("build")
+        #expect(result.exitCode == 1)
+        #expect(result.findings.codes == [.outsideRepo])
+        #expect(repository.read("axioms/INDEX.md") == nil)
+        #expect(other.snapshot().isEmpty)
+    }
+
+    // spectra-scenario: axiom-source / There is no set
+    @Test("Without axioms.yml, check and build cannot run", arguments: ["check", "build"])
+    func noSet(command: String) throws {
+        let repository = try TemporaryRepository(withSet: false)
+        let result = repository.run(command)
+        #expect(result.exitCode == 2)
+        #expect(result.findings.codes == [.noSet])
+    }
+
+    @Test("Outside a repository nothing runs", arguments: ["check", "build", "init"])
+    func noRepository(command: String) throws {
+        let repository = try TemporaryRepository()
+        try repository.remove(".git")
+        let result = repository.run(command)
+        #expect(result.exitCode == 2)
+        #expect(result.findings.codes == [.noRepo])
+    }
+
+    @Test("The set is found from a subfolder, and --dir is read from where the command runs")
+    func subfolder() throws {
+        let repository = try TemporaryRepository([
+            "axioms/P1.qmd": "no header", "docs/more/axioms.yml": TemporaryRepository.configuration,
+            "docs/more/P2.qmd": "no header",
+        ])
+        #expect(repository.run("check", in: "docs").findings.with(.field).map(\.file) == ["axioms/P1.qmd"])
+        #expect(
+            repository.run("check", "--dir", "more", in: "docs").findings.with(.field).map(\.file)
+                == ["docs/more/P2.qmd"])
+    }
+
+    @Test("A symbolic link inside the folder is reported")
+    func linkInside() throws {
+        let repository = try TemporaryRepository(["other/P1.qmd": axiom("P1", kind: "principle")])
+        try FileManager.default.createSymbolicLink(
+            at: repository.url("axioms/more"), withDestinationURL: repository.url("other"))
+        #expect(repository.problems().codes == [.symlink])
+    }
+
+    @Test(
+        "A wrong command line cannot run",
+        arguments: [[], ["fly"], ["check", "--dir"], ["check", "--what"], ["build", "--base", "x"], ["check", "x"]])
+    func usage(arguments: [String]) throws {
+        let repository = try TemporaryRepository()
+        let result = runAxioms(
+            arguments: arguments, environment: repository.environment, directory: repository.root)
+        #expect(result.exitCode == 2)
+        #expect(result.findings.codes == [.usage])
+    }
+
+    @Test("Each problem is one line, and --json gives the same problems")
+    func outputForms() throws {
+        let repository = try TemporaryRepository(["axioms/A1.qmd": axiom("A1", extra: "derive_from: [P1]")])
+        let plain = repository.run("check")
+        #expect(
+            plain.standardError.split(separator: "\n").contains {
+                $0.hasPrefix("axioms/A1.qmd: unknown-field: ") && $0.contains("derive_from")
+            })
+        #expect(plain.standardError.contains("axioms/A1.qmd: notice: no-parent: "))
+        #expect(plain.standardOutput.isEmpty)
+        let json = repository.run("check", "--json").standardOutput
+        let rows = try #require(try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [[String: String]])
+        #expect(rows.count == plain.findings.count)
+        #expect(
+            rows.contains {
+                $0["file"] == "axioms/A1.qmd" && $0["code"] == "no-parent" && $0["level"] == "notice"
+                    && $0["message"]?.isEmpty == false
+            })
+    }
+}

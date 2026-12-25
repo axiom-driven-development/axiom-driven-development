@@ -6,7 +6,7 @@ An axiom set is a folder of `.qmd` files, one per axiom, that is the only place 
 
 ### Requirement: An axiom set is a visible folder described by axioms.yml
 
-An axiom set SHALL be a folder that contains `axioms.yml`. The default folder SHALL be `axioms/` at the repository root, and `--dir` SHALL select another. `axioms.yml` SHALL hold exactly the keys `format` (the integer 1), `index` and `rules_dir`, the last two being paths relative to the repository root. A path that leaves the repository, directly or through a symbolic link, SHALL be refused with code `outside-repo`. A folder with a path component that begins with a dot SHALL be refused with code `hidden-dir`, because Quarto skips hidden directories.
+An axiom set SHALL be a folder that contains `axioms.yml`. The default folder SHALL be `axioms/` at the repository root, and `--dir` SHALL select another. `axioms.yml` SHALL hold exactly the keys `format` (the integer 1), `index` and `rules_dir`, the last two being paths relative to the repository root. A path that leaves the repository, directly or through a symbolic link, SHALL be refused with code `outside-repo`. A folder whose path from the repository root has a component that begins with a dot SHALL be refused with code `hidden-dir`, because Quarto skips hidden directories; an axiom file in a hidden subfolder SHALL be reported with the same code. A missing key or an unusable value in `axioms.yml` SHALL be reported with code `config-key`. A symbolic link inside the folder SHALL be reported with code `symlink`, because git and the tool would read different things through it. Outside a git repository every command SHALL exit 2 with code `no-repo`, and without `axioms.yml` in the folder `build` and `check` SHALL exit 2 with code `no-set`.
 
 #### Scenario: The folder is inside a hidden directory
 
@@ -22,6 +22,16 @@ An axiom set SHALL be a folder that contains `axioms.yml`. The default folder SH
 
 - **WHEN** `axioms.yml` has `index: ../INDEX.md`
 - **THEN** `axioms build` exits 1, reports `outside-repo`, and writes no file
+
+#### Scenario: An output path leaves the repository through a link
+
+- **WHEN** `rules_dir` names a symbolic link to a folder outside the repository
+- **THEN** `axioms build` exits 1, reports `outside-repo`, and writes no file
+
+#### Scenario: There is no set
+
+- **WHEN** `axioms check` runs in a repository with no `axioms/axioms.yml`
+- **THEN** it exits 2 and reports `no-set`
 
 ### Requirement: Each axiom is one qmd file with a closed set of fields
 
@@ -39,7 +49,7 @@ Every `.qmd` file in the folder or a subfolder SHALL define exactly one axiom, i
 | `status` | no | `active` (the default) or `repealed` |
 | `replaced_by` | for a repealed axiom | list of ids, or the word `none` |
 
-The file name SHALL begin with the id followed by `.` or `_`. A missing or malformed field SHALL be reported with code `field`, a repeated id with `duplicate-id`, and a file name that does not match with `file-name`. Files with the extension `.md` SHALL be ignored. Id order SHALL compare the letters, then the number, then the suffix as a number, an id without a suffix coming first.
+The file name SHALL begin with the id followed by `.` or `_`. A missing or malformed field, a header that is not valid YAML, and a `replaced_by` that names an id not in the set or is given for an active axiom SHALL be reported with code `field`, a repeated id with `duplicate-id`, and a file name that does not match with `file-name`. Files with the extension `.md` SHALL be ignored. Id order SHALL compare the letters, then the number, then the suffix as a number, an id without a suffix coming first.
 
 #### Scenario: Two files carry the same id
 
@@ -75,12 +85,17 @@ The file name SHALL begin with the id followed by `.` or `_`. A missing or malfo
 
 ### Requirement: Folder fields are inherited the way Quarto inherits them
 
-The `axiom` map of a `_metadata.yml` SHALL apply to every axiom file in that folder and its subfolders, from the set's folder inward. For a scalar field the nearest value SHALL win, the file being nearest. A list field SHALL be the outer items followed by the inner items. Only `scope`, `paths` and `when` SHALL be accepted in a `_metadata.yml`; any other field there SHALL be reported with code `metadata-field`.
+The `axiom` map of a `_metadata.yml` SHALL apply to every axiom file in that folder and its subfolders, from the set's folder inward. For a scalar field the nearest value SHALL win, the file being nearest. A list field SHALL be the outer items followed by the inner items, a repeated item being kept once at its first place. Only `scope`, `paths` and `when` SHALL be accepted in a `_metadata.yml`; any other field there SHALL be reported with code `metadata-field`.
 
 #### Scenario: A list field is given in both places
 
 - **WHEN** the folder gives `paths: ["docs/**"]` and the file gives `paths: ["src/**"]`
 - **THEN** the axiom's paths are `docs/**` followed by `src/**`
+
+#### Scenario: A list item is given in both places
+
+- **WHEN** the folder gives `paths: ["docs/**", "x/**"]` and the file gives `paths: ["src/**", "docs/**"]`
+- **THEN** the axiom's paths are `docs/**`, `x/**` and `src/**`
 
 #### Scenario: A scalar field is given in both places
 
@@ -132,7 +147,7 @@ An active rule with no parent SHALL be valid. Every run of `axioms check` SHALL 
 
 ### Requirement: Examples are blocks with fixed ids
 
-An example SHALL be a fenced div with exactly one of the classes `violation` and `compliant` and an id made of the axiom's id followed by `-v` or `-c` and a number, `v` for a violation and `c` for a compliant example when the example is first written. Every active rule SHALL have at least one example of each class. A missing class SHALL be reported with code `no-example`, and a missing, malformed or repeated id with code `example-id`. A later change of class SHALL NOT require a change of id.
+An example SHALL be a fenced div with exactly one of the classes `violation` and `compliant` and an id made of the axiom's id followed by `-v` or `-c` and a number, `v` for a violation and `c` for a compliant example when the example is first written. Every active rule SHALL have at least one example of each class. A missing class SHALL be reported with code `no-example`, and a missing, malformed or repeated id with code `example-id`. A div with both classes SHALL be reported with code `example-class`. A later change of class SHALL NOT require a change of id.
 
 #### Scenario: A rule without a compliant example
 
@@ -151,9 +166,19 @@ An example SHALL be a fenced div with exactly one of the classes `violation` and
 
 ### Requirement: Files are read through pandoc
 
-The tool SHALL read headers and blocks from pandoc's JSON output. It SHALL use `pandoc` from `PATH`, and when that is absent `quarto pandoc`. With neither, every command that reads axioms SHALL exit 2 with code `no-pandoc` and a message that says how to install pandoc.
+The tool SHALL read headers and blocks from pandoc's JSON output. Pandoc reads the strings of a header as Markdown, which removes the `*` and `_` of a glob pattern, so the tool SHALL keep every header string as it is written. It SHALL use `pandoc` from `PATH`, and when that is absent `quarto pandoc`. With neither, every command that reads axioms SHALL exit 2 with code `no-pandoc` and a message that says how to install pandoc.
 
 #### Scenario: Neither program is installed
 
 - **WHEN** neither `pandoc` nor `quarto` is on `PATH` and `axioms check` runs
 - **THEN** it exits 2 and reports `no-pandoc`
+
+#### Scenario: A path pattern holds Markdown characters
+
+- **WHEN** an axiom has `paths: ["src/*_a_*.md", "**/__init__.py"]`
+- **THEN** the generated rule file carries both patterns unchanged
+
+#### Scenario: Only quarto is installed
+
+- **WHEN** `quarto` is on `PATH` and `pandoc` is not
+- **THEN** `axioms check` reads the files through `quarto pandoc`

@@ -28,7 +28,7 @@ Settled by the maintainer in issue #1. The fields live under one top-level key, 
 
 ### The tool reads through pandoc
 
-pandoc gives the header and the example blocks as JSON, so the project does not write a Markdown or YAML parser. It is found as `pandoc` on `PATH`, then as `quarto pandoc`. With neither, the tool stops and says how to install one.
+pandoc gives the header and the example blocks as JSON, so the project does not write a Markdown or YAML parser. It is found as `pandoc` on `PATH`, then as `quarto pandoc`. With neither, the tool stops and says how to install one. Header strings come back from pandoc parsed as Markdown, so the tool replaces the characters that carry Markdown meaning with private-use characters before the call and puts them back after it; the untouched header goes into the same call, so invalid YAML is still refused by pandoc (measured 2026-12-25, pandoc 3.10).
 
 ### The folder is axioms at the repository root by default
 
@@ -73,7 +73,7 @@ The maintainer has settled the source format and the amendment rule. The followi
 
 **Interface.** Every problem is one line on standard error: `<file>: <code>: <message>`, where `<code>` is one of the codes named in the specs. A notice is one line in the form `<file>: notice: <code>: <message>` and never changes the exit code. `--json` prints problems and notices as one JSON array on standard output, each with a `level` of `problem` or `notice`.
 
-**Failure modes.** Missing pandoc, an unreadable folder, an unknown base revision and a shallow clone without the base are exit 2, never exit 0. Generated files are replaced only when they carry the marker line; a file without it is refused and left alone.
+**Failure modes.** Missing pandoc, an unreadable folder, an unknown base revision a shallow clone without the base, a wrong command line (code `usage`) and a file that cannot be read or written (code `io`) are exit 2, never exit 0. Generated files are replaced only when they carry the marker line; a file without it is refused and left alone.
 
 **Acceptance criteria.** Each scenario in the specs has a test. `axioms build` run twice produces identical bytes. The worked example (one principle with two rules) passes `check`, and each refused edit in the amendment spec is rejected with its code.
 
