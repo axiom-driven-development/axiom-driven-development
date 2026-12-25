@@ -33,7 +33,7 @@
 ## 5. Repository
 
 - [ ] 5.1 [after: 1.1] Run the tests on macOS and Linux for every pull request; verification: both jobs pass on the pull request of this change.
-- [ ] 5.2 [after: 4.2, 4.3] Update the README files, the changelog, the version and the repository address; verification: a search for the old owner name finds nothing outside the changelog, and `claude plugin validate` passes.
+- [x] 5.2 [after: 4.2, 4.3] Update the README files, the changelog, the version and the repository address; verification: a search for the old owner name finds nothing outside the changelog, and `claude plugin validate` passes.
 
 ## 6. Owner acceptance
 

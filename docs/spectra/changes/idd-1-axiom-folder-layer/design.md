@@ -50,6 +50,8 @@ The text of an axiom says what holds now, and history belongs to version control
 
 An example that disappears, changes class or changes wording must be named in the trailer. Because every rule must carry at least one example of each class, there is always something to check against. Principles may have none; amending such a principle still needs a trailer, and the tool reports that no example was available to check.
 
+A trailer speaks for an example, or for a repeal, only while that stands as the trailer's commit left it. A revert therefore needs no trailer, and a loss that comes back after a revert has to be announced again. A trailer that was wrong when it was written is put right by a later commit that leaves the axiom as it is, so nobody has to rewrite commits that others already have.
+
 ### Ids allow insertion without renumbering
 
 An id is capital letters and a number, with one optional suffix: `A2`, then `A2-1` for one inserted after it. The device follows Article 10 of the Central Regulation Standard Act of Taiwan, which keeps the number of a deleted article and numbers an inserted one after its predecessor.
@@ -84,4 +86,5 @@ The maintainer has settled the source format and the amendment rule. The followi
 - [GitHub shows `.qmd` as raw text] → the generated index is Markdown and lists every axiom with its one line.
 - [A squash merge can drop trailers] → `check --base` runs on the pull request's own commits, before the merge; the default branch is checked for validity and currency only.
 - [pandoc versions could differ in JSON output] → the tool reads only block class and id, header values and inline text; the tests run against the pandoc that continuous integration installs.
+- [A generated file does not say which repository it came from, because many sets are in `axioms/`] → the build deletes only rule files with the names it gives, in its own `rules_dir`, and lists every other; `init` stops at generated files when git never knew a set there.
 - [Rules are context, not enforcement] → stated in the skill; hooks stay out of scope.
