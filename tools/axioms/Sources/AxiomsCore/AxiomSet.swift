@@ -17,7 +17,8 @@ struct AxiomSet: Sendable {
     let problems: [Finding]
 
     /// The folder a command works on. `given` is read from the current folder, as a path in a shell is.
-    static func folder(_ given: String?, repository: Repository, directory: URL) throws -> String {
+    /// A set that git tracks goes by git's name for it, which is the same on every machine.
+    static func folder(_ given: String?, repository: Repository, directory: URL, git: Git?) throws -> String {
         let current = Repository.realPath(directory.path).flatMap { repository.resolve($0) } ?? ""
         guard let folder = given.map({ repository.resolve($0, from: current) }) ?? repository.resolve("axioms") else {
             throw CannotRun(given ?? "axioms", .outsideRepo, "the folder is outside the repository")
@@ -25,7 +26,11 @@ struct AxiomSet: Sendable {
         guard !Repository.isHidden(folder) else {
             throw CannotRun(folder, .hiddenDir, "Quarto skips hidden folders; put the axioms in one that is not hidden")
         }
-        return folder
+        let configuration = Repository.join(folder, configurationName)
+        if let tracked = try git?.trackedName(of: configuration), repository.isSame(tracked, configuration) {
+            return tracked.parts(at: "/").dropLast().joined(separator: "/")
+        }
+        return repository.nameOnDisk(folder)
     }
 
     init(folder: String, repository: Repository, pandoc: Pandoc) throws {

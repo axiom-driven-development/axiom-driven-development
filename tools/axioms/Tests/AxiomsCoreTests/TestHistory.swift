@@ -4,7 +4,7 @@ import Testing
 @testable import AxiomsCore
 
 /// A git repository with one commit, the base, and as many after it as the test makes.
-struct History {
+struct TestHistory {
     let repository: TemporaryRepository
     let base: String
 

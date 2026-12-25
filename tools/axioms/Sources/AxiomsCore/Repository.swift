@@ -9,7 +9,7 @@ struct Repository: Sendable {
         guard let start = Self.realPath(directory.path) else {
             throw CannotRun(directory.path, .io, "the current folder cannot be read")
         }
-        var folder = start.parts(at: "/").reduce("/") { Self.join($0, Self.nameOnDisk($1, in: $0)) }
+        var folder = start
         while !Self.exists(Self.join(folder, ".git")) {
             guard folder != "/" else {
                 throw CannotRun(start, .noRepo, "this is not in a git repository")
@@ -31,7 +31,7 @@ struct Repository: Sendable {
                 current = (current as NSString).deletingLastPathComponent
                 continue
             }
-            current = Self.join(current, Self.nameOnDisk(part, in: current))
+            current = Self.join(current, part)
             if Self.isLink(current) {
                 guard let target = Self.realPath(current) else { return nil }
                 current = target
@@ -40,13 +40,25 @@ struct Repository: Sendable {
         return inside(current)
     }
 
-    /// The name as the disk has it. On one that ignores case, `Axioms` is also found as `axioms`, but git and the
-    /// generated files know it by one name only.
-    private static func nameOnDisk(_ name: String, in folder: String) -> String {
-        guard exists(join(folder, name)), let names = try? FileManager.default.contentsOfDirectory(atPath: folder),
-            !names.contains(where: { $0.utf8.elementsEqual(name.utf8) })
-        else { return name }
-        return names.first { $0.compare(name, options: .caseInsensitive) == .orderedSame } ?? name
+    /// The path as the disk writes it. One that ignores case also finds `Axioms` as `axioms`.
+    func nameOnDisk(_ path: String) -> String {
+        path.parts(at: "/").reduce("") { folder, name in
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: absolute(folder))) ?? []
+            let found = names.contains { $0.utf8.elementsEqual(name.utf8) }
+                ? name : names.first { $0.compare(name, options: .caseInsensitive) == .orderedSame }
+            return Self.join(folder, found ?? name)
+        }
+    }
+
+    /// Whether two paths lead to one file or folder, which on some disks two spellings of a name do.
+    func isSame(_ one: String, _ other: String) -> Bool {
+        func identity(_ path: String) -> [Int]? {
+            guard let attributes = try? FileManager.default.attributesOfItem(atPath: absolute(path)),
+                let device = attributes[.systemNumber] as? Int, let file = attributes[.systemFileNumber] as? Int
+            else { return nil }
+            return [device, file]
+        }
+        return one.utf8.elementsEqual(other.utf8) || identity(one).map { $0 == identity(other) } == true
     }
 
     private func inside(_ absolute: String) -> String? {

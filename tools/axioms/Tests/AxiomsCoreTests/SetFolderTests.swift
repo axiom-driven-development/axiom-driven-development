@@ -198,12 +198,34 @@ struct CaseTests {
     // spectra-scenario: axiom-source / The folder is written in another case on disk
     @Test("On a disk that ignores case, the folder is the one git knows")
     func folderCase() throws {
-        let history = try History(
+        let history = try TestHistory(
             ["Axioms/axioms.yml": TemporaryRepository.configuration, "Axioms/A1.qmd": axiom("A1"), "Axioms/A2.qmd": axiom("A2")],
             withSet: false)
         guard FileManager.default.fileExists(atPath: history.repository.url("axioms").path) else { return }
         try history.commit(["Axioms/A2.qmd": nil])
         #expect(history.problems() == [.idRemoved])
+    }
+
+    // spectra-scenario: axiom-amendment / The disk writes the folder differently from git
+    @Test("A folder that the disk writes differently from git is compared under git's name", arguments: [["axioms", "Axioms"], ["r\u{E9}gles", "re\u{301}gles"]])
+    func namedByGit(names: [String]) throws {
+        let (known, onDisk) = (names[0], names[1])
+        let history = try TestHistory(
+            [
+                "\(known)/axioms.yml": TemporaryRepository.configuration, "\(known)/_metadata.yml": "axiom:\n  scope: all\n",
+                "\(known)/A1.qmd": axiom("A1"), "\(known)/A2.qmd": axiom("A2"),
+            ], withSet: false)
+        guard FileManager.default.fileExists(atPath: history.repository.url(onDisk).path) else { return }
+        try FileManager.default.moveItem(at: history.repository.url(known), to: history.repository.url("aside"))
+        try FileManager.default.moveItem(at: history.repository.url("aside"), to: history.repository.url(onDisk))
+        try history.commit(["\(onDisk)/A2.qmd": nil, "\(onDisk)/_metadata.yml": "axiom:\n  scope: some\n"])
+        for name in names {
+            let result = history.repository.run("check", "--dir", name, "--base", history.base)
+            #expect(Set(result.findings.codes).isSuperset(of: [.idRemoved, .noAmendment]), "\(name)")
+            try history.repository.write("\(onDisk)/A7.qmd", axiom("A7"))
+            #expect(history.repository.run("check", "--dir", name, "--base", history.base).findings.codes.contains(.uncommitted))
+            try history.repository.remove("\(onDisk)/A7.qmd")
+        }
     }
 
     @Test("An index that differs from a rule file only in case is refused")

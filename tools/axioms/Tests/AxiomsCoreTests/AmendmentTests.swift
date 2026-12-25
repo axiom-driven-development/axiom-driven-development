@@ -10,7 +10,7 @@ struct IdentityTests {
     // spectra-scenario: axiom-amendment / A file is deleted
     @Test("A deleted file is reported, whatever the commit says")
     func deleted() throws {
-        let history = try History(["axioms/A1_prose.qmd": axiom("A1"), "axioms/A2.qmd": axiom("A2")])
+        let history = try TestHistory(["axioms/A1_prose.qmd": axiom("A1"), "axioms/A2.qmd": axiom("A2")])
         try history.commit(["axioms/A1_prose.qmd": nil], "A1 repeal")
         let found = history.check().findings.with(.idRemoved)
         #expect(found.count == 1)
@@ -20,14 +20,14 @@ struct IdentityTests {
     // spectra-scenario: axiom-amendment / A file is renamed
     @Test("A renamed file with the same id is no change")
     func renamed() throws {
-        let history = try History(["axioms/A1_prose.qmd": axiom("A1")])
+        let history = try TestHistory(["axioms/A1_prose.qmd": axiom("A1")])
         try history.commit(["axioms/A1_prose.qmd": nil, "axioms/more/A1_text.qmd": axiom("A1")])
         #expect(history.problems().isEmpty)
     }
 
     @Test("A repealed axiom cannot become active again")
     func revived() throws {
-        let history = try History(["axioms/A1.qmd": axiom("A1", extra: repealedFields)])
+        let history = try TestHistory(["axioms/A1.qmd": axiom("A1", extra: repealedFields)])
         try history.commit(["axioms/A1.qmd": axiom("A1")], "A1 extend")
         #expect(history.problems() == [.idRevived])
     }
@@ -44,7 +44,7 @@ struct TrailerTests {
             axiom("A1", body: "**Prose.**"), axiom("A1", body: "# Prose."),
         ])
     func withoutTrailer(text: String) throws {
-        let history = try History(["axioms/A1.qmd": axiom("A1")])
+        let history = try TestHistory(["axioms/A1.qmd": axiom("A1")])
         try history.commit(["axioms/A1.qmd": text])
         let result = history.check()
         #expect(result.exitCode == 1)
@@ -58,7 +58,7 @@ struct TrailerTests {
     func whiteSpace() throws {
         let old = axiom("A1", body: "One two three\nfour.\n\n- item one\n- item two\n\n```sh\na  b\n```")
         let new = axiom("A1", body: "One two\nthree   four.\n\n\n-   item\n    one\n-   item two\n\n```sh\na b\n```\n")
-        let history = try History(["axioms/A1.qmd": old])
+        let history = try TestHistory(["axioms/A1.qmd": old])
         try history.commit(["axioms/A1.qmd": new])
         #expect(history.problems().isEmpty)
     }
@@ -66,7 +66,7 @@ struct TrailerTests {
     // spectra-scenario: axiom-amendment / A Chinese paragraph is re-wrapped
     @Test("A line break inside Chinese text is no change, a different word is")
     func chineseWrap() throws {
-        let history = try History(["axioms/A1.qmd": axiom("A1", body: "文件寫的是現在成立的事，歷史交給 git。")])
+        let history = try TestHistory(["axioms/A1.qmd": axiom("A1", body: "文件寫的是現在成立的事，歷史交給 git。")])
         try history.commit(["axioms/A1.qmd": axiom("A1", body: "文件寫的是現在\n成立的事，\n歷史交給\ngit。")])
         #expect(history.problems().isEmpty)
         try history.commit(["axioms/A1.qmd": axiom("A1", body: "文件寫的是過去成立的事，歷史交給 git。")])
@@ -75,14 +75,14 @@ struct TrailerTests {
 
     @Test("Joining two words is a change")
     func joinedWords() throws {
-        let history = try History(["axioms/A1.qmd": axiom("A1", body: "It is now here.")])
+        let history = try TestHistory(["axioms/A1.qmd": axiom("A1", body: "It is now here.")])
         try history.commit(["axioms/A1.qmd": axiom("A1", body: "It is nowhere.")])
         #expect(history.problems() == [.noAmendment])
     }
 
     @Test("A folder field that changes amends every axiom it reaches")
     func folderField() throws {
-        let history = try History(["axioms/in/A1.qmd": axiom("A1"), "axioms/A2.qmd": axiom("A2")])
+        let history = try TestHistory(["axioms/in/A1.qmd": axiom("A1"), "axioms/A2.qmd": axiom("A2")])
         try history.commit(["axioms/in/_metadata.yml": "axiom:\n  scope: here\n"])
         #expect(history.check().findings.with(.noAmendment).map(\.file) == ["axioms/in/A1.qmd"])
     }
@@ -90,7 +90,7 @@ struct TrailerTests {
     // spectra-scenario: axiom-amendment / An axiom is inserted between two others
     @Test("A new axiom needs no trailer")
     func inserted() throws {
-        let history = try History(["axioms/A2.qmd": axiom("A2"), "axioms/A3.qmd": axiom("A3")])
+        let history = try TestHistory(["axioms/A2.qmd": axiom("A2"), "axioms/A3.qmd": axiom("A3")])
         try history.commit(["axioms/A2-1.qmd": axiom("A2-1")])
         #expect(history.problems().isEmpty)
     }
@@ -99,7 +99,7 @@ struct TrailerTests {
         "A malformed trailer or an unknown id is reported",
         arguments: ["A1", "A1 change", "A1 Restate", "a1 restate", "A9 restate", "A1 extend A1-v9", "A1 extend A2-v1", "A1 extend v1", ""])
     func malformed(trailer: String) throws {
-        let history = try History(["axioms/A1.qmd": axiom("A1"), "axioms/A2.qmd": axiom("A2")])
+        let history = try TestHistory(["axioms/A1.qmd": axiom("A1"), "axioms/A2.qmd": axiom("A2")])
         try history.commit(["axioms/A1.qmd": axiom("A1", body: "Other.")], "A1 restate")
         #expect(history.problems().isEmpty)
         try history.commit([:], trailer)
@@ -109,7 +109,7 @@ struct TrailerTests {
     @Test("A trailer about what came and went within the range is not unknown")
     func withinRange() throws {
         let extra = axiom("A1", examples: violation("A1-v1") + compliant("A1-c1") + compliant("A1-c2"))
-        let history = try History(["axioms/A1.qmd": axiom("A1")])
+        let history = try TestHistory(["axioms/A1.qmd": axiom("A1")])
         try history.commit(["axioms/A1.qmd": extra], "A1 narrow A1-c2")
         try history.commit(["axioms/A1.qmd": axiom("A1")], "A1 extend A1-c2")
         #expect(history.problems().isEmpty)
@@ -117,7 +117,7 @@ struct TrailerTests {
 
     @Test("Trailers are read from every commit of the range, beside other trailers and on merged branches")
     func wholeRange() throws {
-        let history = try History(["axioms/A1.qmd": axiom("A1"), "axioms/A2.qmd": axiom("A2")])
+        let history = try TestHistory(["axioms/A1.qmd": axiom("A1"), "axioms/A2.qmd": axiom("A2")])
         try history.repository.git("checkout", "-q", "-b", "side")
         try history.commit(
             ["axioms/A1.qmd": axiom("A1", body: "Other.")], "A1 restate\nCo-Authored-By: Test <test@example.com>")
@@ -129,7 +129,7 @@ struct TrailerTests {
 
     @Test("A trailer that the base already had does not count")
     func beforeBase() throws {
-        let history = try History(["axioms/A1.qmd": axiom("A1")])
+        let history = try TestHistory(["axioms/A1.qmd": axiom("A1")])
         try history.commit(["axioms/A1.qmd": axiom("A1", body: "Two.")], "A1 restate")
         let second = try history.repository.git("rev-parse", "HEAD")
         try history.commit(["axioms/A1.qmd": axiom("A1", body: "Three.")])
@@ -168,7 +168,7 @@ struct TouchedExampleTests {
     // spectra-scenario: axiom-amendment / An example is dropped under a restatement
     @Test("Each kind accepts what the table says", arguments: table)
     func cell(kind: String, action: Action, accepted: Bool) throws {
-        let history = try History(["axioms/A1.qmd": Self.start])
+        let history = try TestHistory(["axioms/A1.qmd": Self.start])
         var text = action.change.text
         if kind == "repeal" { text = text.replacingOccurrences(of: "  kind: rule", with: "  kind: rule\n  status: repealed\n  replaced_by: none") }
         try history.commit(["axioms/A1.qmd": text], "A1 \(kind) \(action.change.id)")
@@ -180,7 +180,7 @@ struct TouchedExampleTests {
     // spectra-scenario: axiom-amendment / An example disappears unmentioned
     @Test("A touched example that no trailer names is reported", arguments: Action.allCases)
     func unnamed(action: Action) throws {
-        let history = try History(["axioms/A1.qmd": Self.start])
+        let history = try TestHistory(["axioms/A1.qmd": Self.start])
         try history.commit(["axioms/A1.qmd": action.change.text], "A1 narrow A1-v1", "A1 extend")
         let found = history.check().findings.with(.exampleUnnamed)
         #expect(found.count == 1)
@@ -190,7 +190,7 @@ struct TouchedExampleTests {
     @Test("Changed text has to be named, under any kind")
     func changedText() throws {
         let text = Self.start.replacingOccurrences(of: "#A1-v2}\nA bad case.", with: "#A1-v2}\nA worse case.")
-        let history = try History(["axioms/A1.qmd": Self.start])
+        let history = try TestHistory(["axioms/A1.qmd": Self.start])
         try history.commit(["axioms/A1.qmd": text], "A1 restate")
         #expect(history.problems() == [.exampleUnnamed])
         try history.commit([:], "A1 restate A1-v2")
@@ -200,7 +200,7 @@ struct TouchedExampleTests {
     // spectra-scenario: axiom-amendment / A narrowing names nothing
     @Test("A narrowing names a case that is no longer covered", arguments: ["", " A1-v1"])
     func narrowNamesNothing(names: String) throws {
-        let history = try History(["axioms/A1.qmd": Self.start])
+        let history = try TestHistory(["axioms/A1.qmd": Self.start])
         try history.commit(
             ["axioms/A1.qmd": Self.start.replacingOccurrences(of: "Prose.", with: "Less.")], "A1 narrow" + names)
         #expect(history.problems() == [.kindMismatch])
@@ -208,14 +208,14 @@ struct TouchedExampleTests {
 
     @Test("A narrowing can name a case added as compliant")
     func narrowAddsCompliant() throws {
-        let history = try History(["axioms/A1.qmd": Self.start])
+        let history = try TestHistory(["axioms/A1.qmd": Self.start])
         try history.commit(["axioms/A1.qmd": Self.start + compliant("A1-c3")], "A1 narrow A1-c3")
         #expect(history.problems().isEmpty)
     }
 
     @Test("Of several trailers, one that accepts the action is enough")
     func severalTrailers() throws {
-        let history = try History(["axioms/A1.qmd": Self.start])
+        let history = try TestHistory(["axioms/A1.qmd": Self.start])
         try history.commit(["axioms/A1.qmd": Action.removed.change.text], "A1 restate", "A1 narrow A1-v2")
         #expect(history.problems().isEmpty)
     }
@@ -223,10 +223,10 @@ struct TouchedExampleTests {
     // spectra-scenario: axiom-amendment / A repeal is announced but the axiom stays active
     @Test("Repeal is said exactly when the axiom is repealed")
     func repealBothWays() throws {
-        let history = try History(["axioms/A1.qmd": axiom("A1"), "axioms/A2.qmd": axiom("A2")])
+        let history = try TestHistory(["axioms/A1.qmd": axiom("A1"), "axioms/A2.qmd": axiom("A2")])
         try history.commit([:], "A1 repeal")
         #expect(history.problems() == [.kindMismatch])
-        try history.commit(["axioms/A1.qmd": axiom("A1", extra: repealedFields)])
+        try history.commit(["axioms/A1.qmd": axiom("A1", extra: repealedFields)], "A1 repeal")
         #expect(history.problems().isEmpty)
         try history.commit(["axioms/A2.qmd": axiom("A2", extra: repealedFields)], "A2 restate")
         #expect(history.problems() == [.kindMismatch])
@@ -241,7 +241,7 @@ struct TouchedExampleTests {
                 examples: violation("A2-v1", "A row is edited.") + compliant("A2-c1", "A row is added.")
                     + old("A2-v2", "The interpretation of an old row is corrected in place."))
         }
-        let history = try History([
+        let history = try TestHistory([
             "axioms/A2.qmd": rule("Measurement rows are only added to, never edited.", old: violation)
         ])
         try history.commit(
@@ -256,7 +256,7 @@ struct UnverifiedTests {
     // spectra-scenario: axiom-amendment / A principle without examples is amended
     @Test("An amended axiom without examples is listed")
     func noExamples() throws {
-        let history = try History(["axioms/P1.qmd": axiom("P1", kind: "principle")])
+        let history = try TestHistory(["axioms/P1.qmd": axiom("P1", kind: "principle")])
         try history.commit(["axioms/P1.qmd": axiom("P1", kind: "principle", body: "Other.")], "P1 restate")
         history.repository.run("build")
         try history.repository.git("add", "-A")
@@ -269,7 +269,7 @@ struct UnverifiedTests {
 
     @Test("The remaining examples are listed for a reader to judge")
     func examplesToJudge() throws {
-        let history = try History(["axioms/A1.qmd": axiom("A1"), "axioms/A2.qmd": axiom("A2")])
+        let history = try TestHistory(["axioms/A1.qmd": axiom("A1"), "axioms/A2.qmd": axiom("A2")])
         try history.commit(["axioms/A1.qmd": axiom("A1", body: "Other.")], "A1 restate")
         let found = history.check().findings.with(.judgeExamples)
         #expect(found.map(\.level) == [.notice])
@@ -279,7 +279,7 @@ struct UnverifiedTests {
     // spectra-scenario: axiom-amendment / The amendment is not committed yet
     @Test("Uncommitted changes are listed as not compared", arguments: [true, false])
     func uncommitted(isNew: Bool) throws {
-        let history = try History(["axioms/A1.qmd": axiom("A1")])
+        let history = try TestHistory(["axioms/A1.qmd": axiom("A1")])
         #expect(history.notices().isEmpty)
         try history.repository.write(isNew ? "axioms/A2.qmd" : "axioms/A1.qmd", axiom(isNew ? "A2" : "A1", body: "New."))
         #expect(history.notices() == [.uncommitted])
@@ -289,7 +289,7 @@ struct UnverifiedTests {
     // spectra-scenario: axiom-amendment / The base has no set
     @Test("A base without the set is said to have none")
     func noBaseSet() throws {
-        let history = try History([:], withSet: false)
+        let history = try TestHistory([:], withSet: false)
         try history.commit(["axioms/axioms.yml": TemporaryRepository.configuration, "axioms/P1.qmd": axiom("P1", kind: "principle")])
         #expect(history.notices() == [.noBaseSet])
         #expect(history.problems().isEmpty)
@@ -297,7 +297,7 @@ struct UnverifiedTests {
 
     @Test("A file at the base whose id cannot be read is listed")
     func unreadableBase() throws {
-        let history = try History(["axioms/A1.qmd": "no header"])
+        let history = try TestHistory(["axioms/A1.qmd": "no header"])
         try history.commit(["axioms/A1.qmd": axiom("A1")])
         let found = history.check().findings.with(.unreadableBase)
         #expect(found.map(\.file) == ["axioms/A1.qmd"])
@@ -309,7 +309,7 @@ struct UnverifiedTests {
 struct BaseTests {
     @Test("An unknown revision, a wrong one and an option are refused", arguments: ["nowhere", "HEAD:axioms", "--all", "-h"])
     func unknown(revision: String) throws {
-        let history = try History(["axioms/A1.qmd": axiom("A1")])
+        let history = try TestHistory(["axioms/A1.qmd": axiom("A1")])
         let result = history.check(revision)
         #expect(result.exitCode == 2)
         #expect(result.findings.codes == [.base])
@@ -317,7 +317,7 @@ struct BaseTests {
 
     @Test("A base on another branch is refused")
     func notAncestor() throws {
-        let history = try History(["axioms/A1.qmd": axiom("A1")])
+        let history = try TestHistory(["axioms/A1.qmd": axiom("A1")])
         try history.repository.git("checkout", "-q", "-b", "side")
         try history.commit(message: "on side")
         try history.repository.git("checkout", "-q", "main")
@@ -330,7 +330,7 @@ struct BaseTests {
     // spectra-scenario: axiom-amendment / The clone is shallow
     @Test("A shallow clone without the base says to fetch the history")
     func shallow() throws {
-        let history = try History(["axioms/A1.qmd": axiom("A1")])
+        let history = try TestHistory(["axioms/A1.qmd": axiom("A1")])
         try history.commit()
         try history.commit()
         let clone = try TemporaryRepository(withSet: false)
@@ -344,7 +344,7 @@ struct BaseTests {
 
     @Test("Without git the comparison cannot run")
     func noGit() throws {
-        let history = try History(["axioms/A1.qmd": axiom("A1")])
+        let history = try TestHistory(["axioms/A1.qmd": axiom("A1")])
         let pandoc = try #require(findProgram("pandoc", environment: history.repository.environment))
         try history.repository.write("bin/x", "")
         try FileManager.default.createSymbolicLink(

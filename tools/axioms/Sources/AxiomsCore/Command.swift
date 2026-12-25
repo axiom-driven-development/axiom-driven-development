@@ -11,8 +11,10 @@ public func runAxioms(arguments: [String], environment: [String: String], direct
     do {
         let options = try Options(arguments)
         let repository = try Repository(containing: directory)
-        let folder = try AxiomSet.folder(options.folder, repository: repository, directory: directory)
-        let builder = Builder(repository: repository)
+        // Only a comparison needs git; without it the other commands know less about files of earlier builds.
+        let git = try? Git(repository: repository, environment: environment)
+        let folder = try AxiomSet.folder(options.folder, repository: repository, directory: directory, git: git)
+        let builder = Builder(repository: repository, git: git)
         let pandoc = try Pandoc(environment: environment)
         func readSet() throws -> AxiomSet { try AxiomSet(folder: folder, repository: repository, pandoc: pandoc) }
         var findings: [Finding]
@@ -24,9 +26,11 @@ public func runAxioms(arguments: [String], environment: [String: String], direct
             let set = try readSet()
             findings = try set.problems + builder.staleFiles(of: set) + parentNotices(for: set.axioms)
             if let base = options.base {
-                let git = try Git(repository: repository, environment: environment)
-                findings += try AmendmentCheck(folder: folder, git: git, pandoc: pandoc, onDisk: set.axioms.map(\.file))
-                    .findings(since: base)
+                let git = try git ?? Git(repository: repository, environment: environment)
+                findings += try AmendmentCheck(
+                    folder: folder, folderOnDisk: repository.nameOnDisk(folder), files: set.axioms.map(\.file), git: git,
+                    pandoc: pandoc
+                ).findings(since: base)
             }
         }
         return CommandResult(

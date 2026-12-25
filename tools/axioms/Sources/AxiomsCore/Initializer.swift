@@ -18,9 +18,9 @@ struct Initializer {
         }
         var succeeded = false
         defer { if !succeeded { remove(files.map(\.path)) } }
-        for file in files { try Builder(repository: repository).write(file) }
+        for file in files { try Builder(repository: repository, git: nil).write(file) }
         let findings = try build()
-        succeeded = findings.isEmpty
+        succeeded = !findings.contains { $0.level == .problem }
         return findings
     }
 

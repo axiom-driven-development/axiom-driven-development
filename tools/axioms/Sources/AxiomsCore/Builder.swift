@@ -3,6 +3,8 @@ import Foundation
 /// Writes the generated files, or says how the files on disk differ from them.
 struct Builder {
     let repository: Repository
+    /// `nil` when git cannot say anything about the repository.
+    let git: Git?
 
     func build(_ set: AxiomSet) throws -> [Finding] {
         guard set.problems.isEmpty, let plan = try plan(for: set) else { return set.problems }
@@ -20,7 +22,7 @@ struct Builder {
                 throw CannotRun(path, .io, "the file cannot be deleted")
             }
         }
-        return []
+        return plan.leftBehind
     }
 
     func staleFiles(of set: AxiomSet) throws -> [Finding] {
@@ -29,7 +31,7 @@ struct Builder {
             Finding(
                 $0.file.path, .stale,
                 $0.isMissing ? "the file is missing; run `axioms build`" : "the file differs from a fresh build; run `axioms build`")
-        } + plan.leftovers.map { Finding($0, .stale, "no axiom is in this file any more; run `axioms build`") }
+        } + plan.leftovers.map { Finding($0, .stale, "no axiom is in this file any more; run `axioms build`") } + plan.leftBehind
     }
 
     func write(_ file: GeneratedFile) throws {
@@ -53,47 +55,57 @@ struct Builder {
         let isOurs: Bool
     }
 
-    private func plan(for set: AxiomSet) throws -> (files: [Target], leftovers: [String])? {
+    private struct Plan {
+        let files: [Target]
+        /// Files of an earlier build in the places this set writes to. The build deletes them.
+        let leftovers: [String]
+        /// Files elsewhere that Claude Code loads and that may be from this set. They can also have come with a
+        /// folder of another repository, so a person decides about them.
+        let leftBehind: [Finding]
+    }
+
+    private func plan(for set: AxiomSet) throws -> Plan? {
         guard let outputs = set.outputs else { return nil }
-        let targets = Generator(folder: set.folder, outputs: outputs).files(for: set.axioms).map { file in
+        let targets = try Generator(folder: set.folder, outputs: outputs).files(for: set.axioms).map { file in
             let isMissing = !Repository.exists(repository.absolute(file.path))
             let current = regularText(at: file.path)
             return Target(
                 file: file, current: current, isMissing: isMissing,
-                isOurs: isMissing || current.map { isOurs($0, set) } == true)
+                isOurs: try isMissing || isOurs(current, set))
         }
-        let produced = Set(targets.map(\.file.path))
-        let leftovers = earlierPlaces(of: set, outputs).subtracting(produced).sorted()
-            .filter { path in regularText(at: path).map { isOurs($0, set) } == true }
-        return (targets, leftovers)
-    }
-
-    /// The Markdown files among which those of an earlier build can be, also when the settings were different then:
-    /// the folders of the set and of its outputs, and everything Claude Code loads as a rule.
-    private func earlierPlaces(of set: AxiomSet, _ outputs: Outputs) -> Set<String> {
-        var paths: Set<String> = []
-        func visit(_ folder: String, deep: Bool) {
-            for name in (try? FileManager.default.contentsOfDirectory(atPath: repository.absolute(folder))) ?? [] {
-                let path = Repository.join(folder, name)
-                if name.hasSuffix(".md") {
-                    paths.insert(path)
-                } else if deep, Repository.type(of: repository.absolute(path)) == .typeDirectory {
-                    visit(path, deep: true)
-                }
+        func markdownFiles(in folder: String, deep: Bool = false) -> [String] {
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: repository.absolute(folder))) ?? []
+            return names.map { Repository.join(folder, $0) }.flatMap { path -> [String] in
+                if path.hasSuffix(".md") { return [path] }
+                let isFolder = Repository.type(of: repository.absolute(path)) == .typeDirectory
+                return deep && isFolder ? markdownFiles(in: path, deep: true) : []
             }
         }
-        for folder in [set.folder, outputs.rulesFolder, (outputs.index as NSString).deletingLastPathComponent] {
-            visit(folder, deep: false)
+        func earlierFiles(among paths: Set<String>) throws -> [String] {
+            try paths.sorted().filter { path in
+                try isOurs(regularText(at: path), set) && !targets.contains { repository.isSame($0.file.path, path) }
+            }
         }
-        repository.resolve(".claude/rules").map { visit($0, deep: true) }
-        return paths
+        let places = [set.folder, outputs.rulesFolder, (outputs.index as NSString).deletingLastPathComponent]
+        let near = Set(places.flatMap { markdownFiles(in: $0) })
+        let loaded = Set(repository.resolve(".claude/rules").map { markdownFiles(in: $0, deep: true) } ?? [])
+        return Plan(
+            files: targets, leftovers: try earlierFiles(among: near),
+            leftBehind: try earlierFiles(among: loaded.subtracting(near)).map {
+                Finding(
+                    $0, .leftBehind,
+                    "Claude Code loads this file, and an earlier build of this set may have written it; delete it if so",
+                    level: .notice)
+            })
     }
 
-    /// Whether a file was generated from this set, or from a folder that holds no set any more.
-    private func isOurs(_ text: String, _ set: AxiomSet) -> Bool {
-        guard let source = Generator.source(of: text), let folder = repository.resolve(source) else { return false }
+    /// Whether a file was generated from this set, or from a folder that git knew as a set and that is none any more.
+    private func isOurs(_ text: String?, _ set: AxiomSet) throws -> Bool {
+        guard let source = text.flatMap(Generator.source), let folder = repository.resolve(source) else { return false }
+        if repository.isSame(folder, set.folder) { return true }
         let configuration = Repository.join(folder, AxiomSet.configurationName)
-        return folder == set.folder || !Repository.exists(repository.absolute(configuration))
+        guard !Repository.exists(repository.absolute(configuration)), let git else { return false }
+        return try !git.isLeftOut(configuration) && git.hasKnown(configuration)
     }
 
     /// The text of a file that is itself a file: a link in the place of a generated file is not followed.

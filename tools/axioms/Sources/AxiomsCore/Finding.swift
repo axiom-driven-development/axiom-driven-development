@@ -43,6 +43,7 @@ public struct Finding: Equatable, Sendable, Encodable {
         case kindMismatch = "kind-mismatch"
         // Notices.
         case noParent = "no-parent"
+        case leftBehind = "left-behind"
         case judgeExamples = "judge-examples"
         case noBaseExample = "no-base-example"
         case uncommitted

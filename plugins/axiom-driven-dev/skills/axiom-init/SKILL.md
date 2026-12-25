@@ -122,7 +122,8 @@ The sentence now says what is right. The old wording is in git.
 ## 5. Build, check, and read the result
 
 1. Run `axioms build`, then `axioms check`. Repair every problem: a line `<file>: <code>: <message>`.
-2. A line `<file>: notice: <code>: <message>` is not a mistake, and the exit code stays 0. Show a `no-parent` notice to
+2. A line `<file>: notice: <code>: <message>` is not a mistake, and the exit code stays 0. A `left-behind` notice names a
+   file of an earlier build that Claude Code still loads: ask the user before you delete it. Show a `no-parent` notice to
    the user. Do not add a principle to make it go away.
 3. Open every generated file in `rules_dir`, one for each set of `paths`, and read each line as someone who sees only
    that line.

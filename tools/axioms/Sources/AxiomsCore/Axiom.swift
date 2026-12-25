@@ -40,4 +40,6 @@ struct Axiom: Equatable, Sendable {
     var examples: [Example] = []
     /// The fingerprint of the text outside the examples.
     var prose = ""
+
+    func example(_ id: String) -> Example? { examples.first { $0.id == id } }
 }

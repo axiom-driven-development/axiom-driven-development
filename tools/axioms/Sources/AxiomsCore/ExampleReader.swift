@@ -1,8 +1,9 @@
 /// The example blocks of an axiom's body, wherever they stand in it. What looks like one to a reader of the source and
 /// is not one is reported: an example that is silently missed is a case that nobody notices losing.
-func readExamples(in body: Pandoc.Body, of id: AxiomID, file: String) -> ([Example], [Finding]) {
+func readExamples(in body: Pandoc.Body, source: String, of id: AxiomID, file: String) -> ([Example], [Finding]) {
     var examples: [Example] = []
     var problems: [Finding] = []
+    let indented = indentedFences(in: source)
     var fenceIsText = false
     func visit(_ value: JSONValue) {
         if let div = ExampleBlock(value) {
@@ -21,8 +22,11 @@ func readExamples(in body: Pandoc.Body, of id: AxiomID, file: String) -> ([Examp
                         decoration: fingerprint(of: div.otherAttributes)))
             }
         } else if let node = value.node {
-            if node.type == "Str", node.content.string?.begins(with: ":::") == true { fenceIsText = true }
-            if let other = attributeID(of: node.content), looksLikeExampleID(other) {
+            if beginsLineWithFence(node) || isCode(node, with: indented) { fenceIsText = true }
+            // Any element can have an id, so one that is not a block counts only with the id of this very axiom.
+            if let other = attributeID(of: node.content),
+                node.type == "Div" ? looksLikeExampleID(other) : isExampleID(other, of: id)
+            {
                 problems.append(
                     Finding(
                         file, .exampleClass,
@@ -92,4 +96,35 @@ private func attributeID(of content: JSONValue) -> String? {
         }
     }
     return nil
+}
+
+/// Whether a line of this paragraph begins with `:::`. In the middle of a line it is just text.
+private func beginsLineWithFence(_ node: (type: String, content: JSONValue)) -> Bool {
+    guard node.type == "Para" || node.type == "Plain", let items = node.content.array else { return false }
+    return items.indices.contains { index in
+        items[index].node?.type == "Str" && items[index].node?.content.string?.begins(with: ":::") == true
+            && (index == 0 || ["SoftBreak", "LineBreak"].contains(items[index - 1].node?.type))
+    }
+}
+
+/// The `:::` lines that are indented so far that they can be code, and that are not inside fenced code.
+private func indentedFences(in source: String) -> Set<String> {
+    var found: Set<String> = []
+    var codeFence: String?
+    for line in source.parts(at: "\n") {
+        let text = line.trimmingCharacters(in: .whitespaces)
+        if let open = codeFence {
+            if text.hasPrefix(open) { codeFence = nil }
+        } else if text.hasPrefix("```") || text.hasPrefix("~~~") {
+            codeFence = String(text.prefix(3))
+        } else if text.hasPrefix(":::"), line.hasPrefix("    ") || line.contains("\t") {
+            found.insert(text)
+        }
+    }
+    return found
+}
+
+private func isCode(_ node: (type: String, content: JSONValue), with lines: Set<String>) -> Bool {
+    guard !lines.isEmpty, node.type == "CodeBlock", let text = node.content.array?.last?.string else { return false }
+    return text.parts(at: "\n").contains { lines.contains($0.trimmingCharacters(in: .whitespaces)) }
 }

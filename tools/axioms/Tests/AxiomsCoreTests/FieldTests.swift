@@ -179,7 +179,8 @@ struct MissedExampleTests {
         "A fence that is read as text, or is not closed, is reported",
         arguments: [
             "More text.\n::: {.violation #A1-v2}\nx\n:::\n", "::: {.violation #A1-v2}\nx\n\nAfter it.\n",
-            "- a\n\n    ::: {.violation #A1-v2}\n    x\n", ":::\n", "<div>\nx\n",
+            "- a\n\n    ::: {.violation #A1-v2}\n    x\n", ":::\n", "<div>\nx\n", "    ::: {.violation #A1-v2}\n    x\n    :::\n",
+            "- a\n\n        ::: {.violation #A1-v2}\n        x\n        :::\n",
         ])
     func fence(text: String) throws {
         let repository = try TemporaryRepository(["axioms/A1.qmd": axiom("A1") + text])
@@ -197,7 +198,7 @@ struct MissedExampleTests {
 
     @Test("Other blocks, and fences shown as code, are left alone")
     func otherBlocks() throws {
-        let text = "::: {.callout-note #note-1}\nx\n:::\n\n```markdown\n::: {.violation #A1-v2}\n```\n\nWrite `:::` here.\n"
+        let text = "::: {.callout-note #note-1}\nx\n:::\n\n```markdown\n::: {.violation #A1-v2}\n```\n\nWrite `:::` here, or ::: there.\n\n# API {#API2-v1}\n\n```\n    ::: {.x}\n```\n\n    indented code\n"
         let repository = try TemporaryRepository(["axioms/A1.qmd": axiom("A1") + text])
         #expect(repository.problems().isEmpty)
         #expect(try repository.axioms().first?.examples.count == 2)

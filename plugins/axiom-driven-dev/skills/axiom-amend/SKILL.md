@@ -121,8 +121,10 @@ before the commit. What it may report:
 - `judge-examples`: a notice, not a mistake. It lists the examples that kept their class, which are the ones you tried in
   step 2. One whose text changed is among them: make sure it still shows the same case.
 
-A wrong trailer in a commit that others already have is put right by a new commit with the right one, which can be empty:
-`git commit --allow-empty`. It names at least the examples the wrong one named. Do not rewrite shared history for it.
+A wrong trailer in a commit that others already have is put right by a new commit with the right one. That commit does not
+change the axiom, so it is usually empty: `git commit --allow-empty`. It names at least the examples the wrong one named.
+Do not rewrite shared history for it. A trailer speaks only about its own commit and those before it, so an example that
+changes again is named again.
 
 If the branch is squashed when it is merged, copy the trailers into the squash message, or later checks across that
 commit will not find them.

@@ -6,7 +6,7 @@ An axiom set is a folder of `.qmd` files, one per axiom, that is the only place 
 
 ### Requirement: An axiom set is a visible folder described by axioms.yml
 
-An axiom set SHALL be a folder that contains `axioms.yml`. The default folder SHALL be `axioms/` at the repository root, and `--dir` SHALL select another. `axioms.yml` SHALL hold exactly the keys `format` (the integer 1), `index` and `rules_dir`, the last two being paths relative to the repository root. A path that leaves the repository, directly or through a symbolic link, SHALL be refused with code `outside-repo`. A folder whose path from the repository root has a component that begins with a dot SHALL be refused with code `hidden-dir`, because Quarto skips hidden directories; an axiom file in a hidden subfolder SHALL be reported with the same code. A missing key or an unusable value in `axioms.yml` SHALL be reported with code `config-key`. Names SHALL be taken as the disk has them, because on a disk that ignores case git still knows a folder by one name. A symbolic link inside the folder SHALL be reported with code `symlink`, because git and the tool would read different things through it. Outside a git repository every command SHALL exit 2 with code `no-repo`, and without `axioms.yml` in the folder `build` and `check` SHALL exit 2 with code `no-set`.
+An axiom set SHALL be a folder that contains `axioms.yml`. The default folder SHALL be `axioms/` at the repository root, and `--dir` SHALL select another. `axioms.yml` SHALL hold exactly the keys `format` (the integer 1), `index` and `rules_dir`, the last two being paths relative to the repository root. A path that leaves the repository, directly or through a symbolic link, SHALL be refused with code `outside-repo`. A folder whose path from the repository root has a component that begins with a dot SHALL be refused with code `hidden-dir`, because Quarto skips hidden directories; an axiom file in a hidden subfolder SHALL be reported with the same code. A missing key or an unusable value in `axioms.yml` SHALL be reported with code `config-key`. A folder that git tracks SHALL go by git's name for it, and another by the name on disk, so that the generated files are the same on every machine. A symbolic link inside the folder SHALL be reported with code `symlink`, because git and the tool would read different things through it. Outside a git repository every command SHALL exit 2 with code `no-repo`, and without `axioms.yml` in the folder `build` and `check` SHALL exit 2 with code `no-set`.
 
 #### Scenario: The folder is inside a hidden directory
 
@@ -16,7 +16,7 @@ An axiom set SHALL be a folder that contains `axioms.yml`. The default folder SH
 #### Scenario: The folder is written in another case on disk
 
 - **WHEN** the set is in `Axioms/` on a disk that ignores case, and `axioms check --base <rev>` runs without `--dir`
-- **THEN** it compares `Axioms/` with the base
+- **THEN** it finds the set and compares it with the base under the name that git has
 
 #### Scenario: An unknown key in axioms.yml
 
@@ -152,7 +152,7 @@ An active rule with no parent SHALL be valid. Every run of `axioms check` SHALL 
 
 ### Requirement: Examples are blocks with fixed ids
 
-An example SHALL be a fenced div with exactly one of the classes `violation` and `compliant` and an id made of the axiom's id followed by `-v` or `-c` and a number, `v` for a violation and `c` for a compliant example when the example is first written. Every active rule SHALL have at least one example of each class. A missing class SHALL be reported with code `no-example`, and a missing, malformed or repeated id with code `example-id`. A div with both classes, and any element with the id of an example that is not a div with one of them, SHALL be reported with code `example-class`. A `:::` line that pandoc reads as text, and a fence or an HTML element that is not closed, SHALL be reported with code `fence`, because the reader of the source sees an example there and the tool does not. A later change of class SHALL NOT require a change of id.
+An example SHALL be a fenced div with exactly one of the classes `violation` and `compliant` and an id made of the axiom's id followed by `-v` or `-c` and a number, `v` for a violation and `c` for a compliant example when the example is first written. Every active rule SHALL have at least one example of each class. A missing class SHALL be reported with code `no-example`, and a missing, malformed or repeated id with code `example-id`. A div with both classes, a div without either that has the id of an example of any axiom, and another element that has the id of an example of this axiom, SHALL be reported with code `example-class`. A line that begins with `:::` and that pandoc reads as text or, because it is indented, as code, and a fence or an HTML element that is not closed, SHALL be reported with code `fence`, because the reader of the source sees an example there and the tool does not. A later change of class SHALL NOT require a change of id.
 
 #### Scenario: A rule without a compliant example
 

@@ -17,10 +17,10 @@ struct Git: Sendable {
         _ = try read(["rev-parse", "--git-dir"])
     }
 
-    private func run(_ arguments: [String], input: Data = Data()) throws -> ProcessOutput {
+    private func run(_ arguments: [String], input: Data = Data(), literally: Bool = true) throws -> ProcessOutput {
         do {
             return try runProcess(
-                [program, "--no-pager", "--literal-pathspecs"] + arguments, input: input, environment: environment,
+                [program, "--no-pager"] + (literally ? ["--literal-pathspecs"] : []) + arguments, input: input, environment: environment,
                 directory: URL(fileURLWithPath: root, isDirectory: true))
         } catch {
             throw CannotRun("git", .base, "git could not be started: \(error)")
@@ -87,6 +87,30 @@ struct Git: Sendable {
         try fields(["ls-files", "--others", "-z"] + pathArguments(folder)).filter { $0.hasSuffix("/") }
             + fields(["ls-files", "--stage", "-z"] + pathArguments(folder)).filter { $0.hasPrefix("160000 ") }
             .map { $0.parts(at: "\t", keepingEmpty: true).dropFirst().joined(separator: "\t") + "/" }
+    }
+
+    /// How git writes the path of a file it tracks, given in any case and with any composition of accents.
+    func trackedName(of path: String) throws -> String? {
+        let output = try run(["ls-files", "-z", "--", ":(top,icase,literal)" + path], literally: false)
+        let names = output.standardOutput.split(separator: 0).map { String(decoding: $0, as: UTF8.self) }
+        return names.first { $0 == path } ?? names.first
+    }
+
+    /// Whether git tracks the file but was told not to have it on disk, as in a sparse checkout.
+    func isLeftOut(_ path: String) throws -> Bool {
+        try fields(["ls-files", "-v", "-z", "--", path]).contains { $0.lowercased().hasPrefix("s ") }
+    }
+
+    /// Whether git tracks the file now or did in a commit before this one.
+    func hasKnown(_ path: String) throws -> Bool {
+        if try !fields(["ls-files", "-z", "--", path]).isEmpty { return true }
+        return try commit("HEAD") != nil && !read(["log", "-1", "--format=%H", "HEAD", "--", path]).isEmpty
+    }
+
+    /// The parents of each commit after the base.
+    func parents(after base: String, upTo head: String) throws -> [String: [String]] {
+        let lines = String(decoding: try read(["rev-list", "--parents", "\(base)..\(head)"]), as: UTF8.self).parts(at: "\n")
+        return Dictionary(uniqueKeysWithValues: lines.map { $0.parts(at: " ") }.map { ($0[0], Array($0.dropFirst())) })
     }
 
     /// The folders that hold a file of this name in a commit.

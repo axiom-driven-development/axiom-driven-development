@@ -6,7 +6,7 @@ A repository starts an axiom set the same way every time, and people change it t
 
 ### Requirement: Init creates an empty valid set
 
-`axioms init` SHALL create the folder with `axioms.yml` and a `README.md` that explains the fields, the four kinds of amendment and the commands, and SHALL then run the build. The result SHALL pass `axioms check`. It SHALL NOT create any axiom. When the folder already contains `axioms.yml`, or any file it would write exists, it SHALL change nothing, exit 1 and report `exists`. When the first build fails, it SHALL take away what it wrote and report what the build reports.
+`axioms init` SHALL create the folder with `axioms.yml` and a `README.md` that explains the fields, the four kinds of amendment and the commands, and SHALL then run the build. The result SHALL pass `axioms check`. It SHALL NOT create any axiom. When the folder already contains `axioms.yml`, or its `README.md` or index exists, it SHALL change nothing, exit 1 and report `exists`. When the first build fails, it SHALL take away what it wrote and report what the build reports.
 
 #### Scenario: A repository without axioms
 

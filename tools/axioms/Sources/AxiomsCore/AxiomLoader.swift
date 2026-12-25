@@ -118,7 +118,7 @@ struct AxiomLoader {
             reader.report(.fileName, "the file of \(id.text) must be named \(id.text).qmd or \(id.text)_….qmd")
         }
         let content = try pandoc.body(body)
-        let (examples, exampleProblems) = readExamples(in: content, of: id, file: fullPath)
+        let (examples, exampleProblems) = readExamples(in: content, source: body, of: id, file: fullPath)
         return (
             fullPath,
             Axiom(
