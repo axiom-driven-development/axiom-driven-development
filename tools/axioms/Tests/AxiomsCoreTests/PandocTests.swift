@@ -52,6 +52,34 @@ struct PandocTests {
     }
 
     @Test(
+        "A string that looks like a Markdown block keeps its beginning",
+        arguments: ["# x", "- x", "1. x", "> x", "+ x", "a  b", "x\\", "${HOME}", "*\u{0301}x_", "@x --- ...", "a#b"])
+    func blockLikeStrings(text: String) throws {
+        let repository = try TemporaryRepository([
+            "axioms/A1.qmd": axiom("A1", line: quoted(text), extra: "paths: [\(quoted(text))]")
+        ])
+        #expect(repository.problems().isEmpty)
+        let read = try #require(try repository.axioms().first)
+        #expect(read.oneLiner == text && read.paths == [text])
+    }
+
+    @Test("YAML's own forms of a string are understood")
+    func yamlForms() throws {
+        let repository = try TemporaryRepository([
+            "axioms/A1.qmd": axiom("A1", line: ">\n    folded\n    line", extra: "paths: &p [a]\nwhen: *p")
+        ])
+        let read = try #require(try repository.axioms().first)
+        #expect(read.oneLiner == "folded line" && read.when == ["a"])
+        #expect(repository.problems().isEmpty)
+    }
+
+    @Test("A field that is given twice is reported")
+    func duplicateField() throws {
+        let repository = try TemporaryRepository(["axioms/A1.qmd": axiom("A1", extra: "kind: rule")])
+        #expect(repository.problems().codes == [.field])
+    }
+
+    @Test(
         "A header that is not valid YAML is reported and not read around",
         arguments: ["paths: [**/x]", "paths: [*anchor]", "paths: [a", "when: \"open"])
     func invalidHeader(line: String) throws {

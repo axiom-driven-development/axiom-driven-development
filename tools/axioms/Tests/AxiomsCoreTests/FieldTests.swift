@@ -65,7 +65,6 @@ struct FieldTests {
             "axiom:\n  id: A1\n  one_liner: x",
             "axiom:\n  id: A1\n  kind: principle",
             "axiom:\n  id: A1\n  kind: principle\n  one_liner: \"\"",
-            "axiom:\n  id: A1\n  kind: principle\n  one_liner: \"# heading\"",
             "axiom:\n  id: A1\n  kind: principle\n  one_liner: \"two\\n\\nparagraphs\"",
             "axiom:\n  id: A1\n  kind: principle\n  one_liner: x\n  derives_from: P1",
             "axiom:\n  id: A1\n  kind: principle\n  one_liner: x\n  derives_from: [p1]",

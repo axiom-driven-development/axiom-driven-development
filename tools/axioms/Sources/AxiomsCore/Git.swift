@@ -52,11 +52,11 @@ struct Git: Sendable {
     func files(in folder: String, at commit: String, where wanted: (String) -> Bool) throws -> [SourceFile] {
         let listed = try fields(["ls-tree", "-r", "-z", commit] + pathArguments(folder))
         let entries = listed.compactMap { entry -> (blob: String, path: String)? in
-            let parts = entry.split(separator: "\t", maxSplits: 1)
-            let facts = parts[0].split(separator: " ")
-            guard parts.count == 2, facts.count == 3, facts[0].hasPrefix("100") else { return nil }
-            let path = String(parts[1].dropFirst(folder.isEmpty ? 0 : folder.count + 1))
-            return wanted(path) ? (String(facts[2]), path) : nil
+            let parts = entry.parts(at: "\t", keepingEmpty: true)
+            let facts = parts[0].parts(at: " ")
+            guard parts.count >= 2, facts.count == 3, facts[0].hasPrefix("100") else { return nil }
+            let path = parts.dropFirst().joined(separator: "\t").droppingBytes(folder.isEmpty ? 0 : folder.utf8.count + 1)
+            return wanted(path) ? (facts[2], path) : nil
         }
         guard !entries.isEmpty else { return [] }
         let batch = try read(["cat-file", "--batch"], input: Data(entries.map { $0.blob + "\n" }.joined().utf8))
@@ -64,7 +64,7 @@ struct Git: Sendable {
         return try entries.map { entry in
             // `<blob> blob <size>`, a line break, the content, a line break.
             guard let end = rest.firstIndex(of: UInt8(ascii: "\n")),
-                let size = Int(String(decoding: rest[..<end], as: UTF8.self).split(separator: " ").last ?? ""),
+                let size = Int(String(decoding: rest[..<end], as: UTF8.self).parts(at: " ").last ?? ""),
                 rest.distance(from: end, to: rest.endIndex) >= size + 2
             else { throw CannotRun(entry.path, .base, "git did not return the content of the file") }
             let start = rest.index(after: end)
@@ -84,7 +84,7 @@ struct Git: Sendable {
     func trailers(_ key: String, after base: String, upTo head: String) throws -> [(commit: String, value: String)] {
         let format = "--format=%h%x1f%(trailers:key=\(key),unfold,separator=%x1f)"
         return try fields(["log", "-z", "--reverse", format, "\(base)..\(head)"]).flatMap { entry in
-            let parts = entry.split(separator: "\u{1F}").map(String.init)
+            let parts = entry.parts(at: "\u{1F}")
             // Each one is `<key>: <value>`, so an empty trailer is told apart from none.
             return parts.dropFirst().map { trailer in
                 let value = trailer.drop { $0 != ":" }.dropFirst()

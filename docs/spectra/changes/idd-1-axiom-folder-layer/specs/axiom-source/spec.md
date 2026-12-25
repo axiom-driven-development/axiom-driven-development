@@ -49,7 +49,7 @@ Every `.qmd` file in the folder or a subfolder SHALL define exactly one axiom, i
 | `status` | no | `active` (the default) or `repealed` |
 | `replaced_by` | for a repealed axiom | list of ids, or the word `none` |
 
-The file name SHALL begin with the id followed by `.` or `_`. A missing or malformed field, a header that is not valid YAML, and a `replaced_by` that names an id not in the set or is given for an active axiom SHALL be reported with code `field`, a repeated id with `duplicate-id`, and a file name that does not match with `file-name`. Files with the extension `.md` SHALL be ignored. Id order SHALL compare the letters, then the number, then the suffix as a number, an id without a suffix coming first.
+The file name SHALL begin with the id followed by `.` or `_`. A missing or malformed field, a field that is given twice, a header that is not valid YAML, and a `replaced_by` that names an id not in the set or is given for an active axiom SHALL be reported with code `field`, a repeated id with `duplicate-id`, and a file name that does not match with `file-name`. Files with the extension `.md` SHALL be ignored. Id order SHALL compare the letters, then the number, then the suffix as a number, an id without a suffix coming first.
 
 #### Scenario: Two files carry the same id
 
@@ -166,7 +166,7 @@ An example SHALL be a fenced div with exactly one of the classes `violation` and
 
 ### Requirement: Files are read through pandoc
 
-The tool SHALL read headers and blocks from pandoc's JSON output. Pandoc reads the strings of a header as Markdown, which removes the `*` and `_` of a glob pattern, so the tool SHALL keep every header string as it is written. It SHALL use `pandoc` from `PATH`, and when that is absent `quarto pandoc`. With neither, every command that reads axioms SHALL exit 2 with code `no-pandoc` and a message that says how to install pandoc.
+The tool SHALL read headers and blocks from pandoc's JSON output. Pandoc reads the strings of a header as Markdown, which removes the `*` and `_` of a glob pattern and the `- ` at the beginning of a line, so the tool SHALL keep every header string as it is written, except white space at its ends. It SHALL use `pandoc` from `PATH`, and when that is absent `quarto pandoc`. With neither, every command that reads axioms SHALL exit 2 with code `no-pandoc` and a message that says how to install pandoc.
 
 #### Scenario: Neither program is installed
 

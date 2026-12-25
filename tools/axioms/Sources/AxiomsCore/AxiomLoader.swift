@@ -29,7 +29,7 @@ struct AxiomLoader {
     func load(_ files: [SourceFile]) throws -> LoadedSet {
         var result = LoadedSet()
         var folders: [String: FolderFields] = [:]
-        for file in files where file.path.split(separator: "/").last.map(String.init) == Self.metadataName {
+        for file in files where file.path.parts(at: "/").last == Self.metadataName {
             let (fields, problems) = try readFolder(file)
             folders[parent(of: file.path)] = fields
             result.problems += problems
@@ -53,7 +53,7 @@ struct AxiomLoader {
     }
 
     private func parent(of path: String) -> String {
-        path.split(separator: "/").dropLast().joined(separator: "/")
+        path.parts(at: "/").dropLast().joined(separator: "/")
     }
 
     private func readFolder(_ file: SourceFile) throws -> (FolderFields, [Finding]) {
@@ -113,7 +113,7 @@ struct AxiomLoader {
         let paths = firstOccurrences(outer.paths + reader.lines("paths"))
         guard let id else { return (fullPath, nil, reader.problems) }
 
-        let name = file.path.split(separator: "/").last ?? ""
+        let name = file.path.parts(at: "/").last ?? ""
         if ![".", "_"].contains(where: { name.hasPrefix(id.text + $0) }) {
             reader.report(.fileName, "the file of \(id.text) must be named \(id.text).qmd or \(id.text)_….qmd")
         }
@@ -131,7 +131,7 @@ struct AxiomLoader {
 
     /// The set's folder and the folders down to the file, outermost first.
     private func outerFolders(of path: String) -> [String] {
-        let parts = path.split(separator: "/").dropLast()
+        let parts = path.parts(at: "/").dropLast()
         return (0...parts.count).map { parts.prefix($0).joined(separator: "/") }
     }
 }
@@ -141,13 +141,13 @@ private func firstOccurrences(_ items: [String]) -> [String] {
     return items.filter { seen.insert($0).inserted }
 }
 
-private func normalizedLines(_ text: String) -> [Substring] {
-    let text = text.hasPrefix("\u{FEFF}") ? String(text.dropFirst()) : text
-    return text.replacingOccurrences(of: "\r\n", with: "\n").split(separator: "\n", omittingEmptySubsequences: false)
+private func normalizedLines(_ text: String) -> [String] {
+    let text = text.begins(with: "\u{FEFF}") ? text.droppingBytes(3) : text
+    return text.replacingOccurrences(of: "\r\n", with: "\n").parts(at: "\n", keepingEmpty: true)
 }
 
-private func isMark(_ line: Substring, _ marks: String...) -> Bool {
-    marks.contains(String(line).trimmingCharacters(in: .whitespaces)) && line.first?.isWhitespace != true
+private func isMark(_ line: String, _ marks: String...) -> Bool {
+    marks.contains(line.trimmingCharacters(in: .whitespaces)) && line.first?.isWhitespace != true
 }
 
 private func splitHeader(_ text: String) -> (header: String, body: String)? {

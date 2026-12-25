@@ -28,7 +28,7 @@ struct Generator {
     /// Whether a file was generated from this folder. Only the first sentence of the line counts, so that a later
     /// version of the tool can word the rest differently and still recognize its own files.
     static func isGenerated(_ text: String, from folder: String) -> Bool {
-        var lines = text.split(separator: "\n", omittingEmptySubsequences: false)[...]
+        var lines = text.parts(at: "\n", keepingEmpty: true)[...]
         if lines.first == "---", let end = lines.dropFirst().firstIndex(of: "---") { lines = lines[(end + 1)...] }
         return lines.first { !$0.isEmpty }?.hasPrefix(markerStart(for: folder)) == true
     }
@@ -63,13 +63,13 @@ struct Generator {
 
     /// A link from the folder of the index.
     private func link(to file: String) -> String {
-        var from = outputs.index.split(separator: "/").dropLast()[...]
-        var to = file.split(separator: "/")[...]
+        var from = outputs.index.parts(at: "/").dropLast()[...]
+        var to = file.parts(at: "/")[...]
         while let first = from.first, first == to.first, to.count > 1 {
             from.removeFirst()
             to.removeFirst()
         }
-        let path = (from.map { _ in ".." } + to.map(String.init)).joined(separator: "/")
+        let path = (from.map { _ in ".." } + to).joined(separator: "/")
         return path.unicodeScalars.map { scalar in
             " ()<>%?#\\".unicodeScalars.contains(scalar)
                 ? "%" + String(scalar.value, radix: 16, uppercase: true) : String(scalar)

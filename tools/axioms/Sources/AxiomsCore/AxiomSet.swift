@@ -102,12 +102,12 @@ private func readOutputs(
             report(.configKey, "`\(name)` must be a path from the repository root")
             return nil
         }
-        guard !path.hasPrefix("/"), let resolved = repository.resolve(path) else {
+        guard !path.begins(with: "/"), let resolved = repository.resolve(path) else {
             report(.outsideRepo, "`\(name)` leads out of the repository: \(path)")
             return nil
         }
         // The case is ignored because most file systems of macOS and Windows ignore it.
-        guard !resolved.lowercased().split(separator: "/").contains(".git") else {
+        guard !resolved.lowercased().parts(at: "/").contains(".git") else {
             report(.configKey, "`\(name)` must not be inside .git")
             return nil
         }

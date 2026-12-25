@@ -8,7 +8,7 @@ struct CannotRun: Error {
 
 /// Looks in the absolute folders of `PATH` only, so a program lying in the current folder is never run.
 func findProgram(_ name: String, environment: [String: String]) -> String? {
-    for folder in (environment["PATH"] ?? "").split(separator: ":") where folder.hasPrefix("/") {
+    for folder in (environment["PATH"] ?? "").parts(at: ":") where folder.begins(with: "/") {
         let path = "\(folder)/\(name)"
         var isDirectory: ObjCBool = false
         if FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), !isDirectory.boolValue,
@@ -47,17 +47,31 @@ final class Pandoc: @unchecked Sendable {
         self.environment = environment
     }
 
-    /// The strings come back as they are written, not as the Markdown pandoc makes of them.
+    /// Pandoc reads the strings of a YAML header as Markdown: `src/*_a_*.md` would lose its stars, and `- x` its dash.
+    /// Only the metadata of a defaults file is taken literally, so the header is given to pandoc as one. It is given a
+    /// second time as a header, because pandoc warns of a repeated key only there.
     func header(_ yaml: String) throws -> Header {
         if let known = lock.withLock({ headers[yaml] }) { return known }
-        let output = try run(["--from=commonmark+yaml_metadata_block"], input: LiteralHeader.document(for: yaml))
+        func nested(_ name: String, by indent: String) -> String {
+            "\(name):\n" + yaml.parts(at: "\n", keepingEmpty: true).map { "\(indent)\($0)\n" }.joined()
+        }
+        let defaults = FileManager.default.temporaryDirectory.appendingPathComponent("axioms-\(UUID().uuidString).yaml")
+        do {
+            try Data(("metadata:\n  " + nested("literal", by: "    ")).utf8).write(to: defaults)
+        } catch {
+            throw CannotRun(defaults.path, .io, "the temporary file cannot be written")
+        }
+        defer { try? FileManager.default.removeItem(at: defaults) }
+        let output = try run(
+            ["--from=commonmark+yaml_metadata_block", "--defaults=\(defaults.path)"],
+            input: "---\n\(nested("header", by: "  "))---\n")
         let header: Header
         if output.status != 0 {
-            header = .invalid(output.standardError.split(separator: "\n").dropFirst().joined(separator: " "))
-        } else if let line = output.standardError.split(separator: "\n").first(where: { $0.contains("Duplicate key") }) {
+            header = .invalid(output.standardError.parts(at: "\n").dropFirst().joined(separator: " "))
+        } else if let line = output.standardError.parts(at: "\n").first(where: { $0.contains("Duplicate key") }) {
             header = .invalid(String(line))
         } else {
-            header = .value(LiteralHeader.value(in: try decode(output.standardOutput)))
+            header = .value(try decode(output.standardOutput)["meta"]?["literal"].map { HeaderValue($0) } ?? .string(""))
         }
         lock.withLock { headers[yaml] = header }
         return header

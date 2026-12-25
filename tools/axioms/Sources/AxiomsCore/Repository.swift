@@ -25,8 +25,8 @@ struct Repository: Sendable {
     /// The path does not have to exist, so links are followed part by part: a path with a missing folder in it
     /// cannot be resolved as a whole.
     func resolve(_ path: String, from folder: String = "") -> String? {
-        var current = path.hasPrefix("/") ? "/" : absolute(folder)
-        for part in path.split(separator: "/").map(String.init) where part != "." {
+        var current = path.begins(with: "/") ? "/" : absolute(folder)
+        for part in path.parts(at: "/") where part != "." {
             if part == ".." {
                 current = (current as NSString).deletingLastPathComponent
                 continue
@@ -43,7 +43,7 @@ struct Repository: Sendable {
     private func inside(_ absolute: String) -> String? {
         if absolute == root { return "" }
         let prefix = root == "/" ? "/" : root + "/"
-        return absolute.hasPrefix(prefix) ? String(absolute.dropFirst(prefix.count)) : nil
+        return absolute.begins(with: prefix) ? absolute.droppingBytes(prefix.utf8.count) : nil
     }
 
     /// `folder` may be empty, which is the root of the repository.
@@ -51,7 +51,7 @@ struct Repository: Sendable {
         folder.isEmpty || folder.hasSuffix("/") ? folder + name : "\(folder)/\(name)"
     }
 
-    static func isHidden(_ path: String) -> Bool { path.split(separator: "/").contains { $0.hasPrefix(".") } }
+    static func isHidden(_ path: String) -> Bool { path.parts(at: "/").contains { $0.begins(with: ".") } }
 
     static func exists(_ path: String) -> Bool { type(of: path) != nil }
 

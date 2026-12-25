@@ -24,6 +24,16 @@ struct SetFolderTests {
         #expect(!outer.run("check", in: ".work/repo").findings.codes.contains(.hiddenDir))
     }
 
+    // Swift takes a slash and the combining character after it for one character; the file system does not.
+    @Test("A combining character after a slash does not hide a hidden folder")
+    func combiningCharacter() throws {
+        let repository = try TemporaryRepository(withSet: false)
+        let result = repository.run("init", "--dir", ".x/\u{338}y")
+        #expect(result.exitCode == 2)
+        #expect(result.findings.codes == [.hiddenDir])
+        #expect(repository.run("init", "--dir", "y/\u{338}/.x").findings.codes == [.hiddenDir])
+    }
+
     @Test("An axiom in a hidden subfolder is reported")
     func hiddenSubfolder() throws {
         let repository = try TemporaryRepository(["axioms/.old/P1.qmd": axiom("P1", kind: "principle")])
@@ -47,7 +57,7 @@ struct SetFolderTests {
             "index: a.md\nrules_dir: r\n", "format: 2\nindex: a.md\nrules_dir: r\n",
             "format: 1\nindex: [a.md]\nrules_dir: r\n", "format: 1\nindex: a.md\n",
             "format: 1\nindex: r/axioms.md\nrules_dir: r\n", "format: 1\nindex: .git/hooks/x\nrules_dir: r\n",
-            "format: 1\nindex: a.md\nrules_dir: .GIT/hooks\n", "format: 1\nindex: a.md\nrules_dir: hooks\n", "format: 1\nindex: a.md\nrules_dir: \"\"\n",
+            "format: 1\nindex: .git/\u{338}x\nrules_dir: r\n", "format: 1\nindex: a.md\nrules_dir: .GIT/hooks\n", "format: 1\nindex: a.md\nrules_dir: hooks\n", "format: 1\nindex: a.md\nrules_dir: \"\"\n",
             "just text\n", "",
         ])
     func badConfiguration(text: String) throws {
@@ -61,7 +71,7 @@ struct SetFolderTests {
     // spectra-scenario: axiom-source / An output path leaves the repository
     @Test(
         "An output path that leaves the repository is refused and nothing is written",
-        arguments: ["../INDEX.md", "/tmp/INDEX.md", "docs/../../INDEX.md"])
+        arguments: ["../INDEX.md", "/tmp/INDEX.md", "docs/../../INDEX.md", "../\u{338}/../INDEX.md"])
     func outsideRepository(index: String) throws {
         let repository = try TemporaryRepository([
             "axioms/axioms.yml": "format: 1\nindex: \(index)\nrules_dir: .claude/rules/axioms\n",

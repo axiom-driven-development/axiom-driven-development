@@ -111,14 +111,14 @@ struct AmendmentCheck {
 
     private func sources(at commit: String) throws -> [SourceFile] {
         try git.files(in: folder, at: commit) { path in
-            let name = path.split(separator: "/").last.map(String.init) ?? path
+            let name = path.parts(at: "/").last ?? path
             return AxiomSet.isSource(name) && !Repository.isHidden(path) || path == AxiomSet.configurationName
         }
     }
 
     private func uncommittedNotice() throws -> [Finding] {
         let files = try git.uncommittedFiles(in: folder)
-            .filter { AxiomSet.isSource($0.split(separator: "/").last.map(String.init) ?? $0) }
+            .filter { AxiomSet.isSource($0.parts(at: "/").last ?? $0) }
         guard !files.isEmpty else { return [] }
         return [notice(folder, .uncommitted, "not committed, so not compared: \(files.joined(separator: ", "))")]
     }

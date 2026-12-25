@@ -76,7 +76,7 @@ struct Initializer {
         | `one_liner` | yes | one line of at most 200 characters, which Claude Code always sees |
         | `derives_from` | no | ids of the axioms it follows from; a rule without one is listed by every check |
         | `when` | no | situations in which the axiom is to be read |
-        | `paths` | no | the files it is about, as patterns; without them it is always loaded |
+        | `paths` | no | the files it is about, as patterns; it is then loaded only when Claude opens such a file, and not when a command deletes or moves one |
         | `scope` | no | where it holds, in words |
         | `status` | no | `active`, or `repealed` |
         | `replaced_by` | when repealed | a list of ids, or `none` |

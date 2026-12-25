@@ -28,7 +28,7 @@ Settled by the maintainer in issue #1. The fields live under one top-level key, 
 
 ### The tool reads through pandoc
 
-pandoc gives the header and the example blocks as JSON, so the project does not write a Markdown or YAML parser. It is found as `pandoc` on `PATH`, then as `quarto pandoc`. With neither, the tool stops and says how to install one. Header strings come back from pandoc parsed as Markdown, so the tool replaces the characters that carry Markdown meaning with private-use characters before the call and puts them back after it; the untouched header goes into the same call, so invalid YAML is still refused by pandoc (measured 2026-12-25, pandoc 3.10).
+pandoc gives the header and the example blocks as JSON, so the project does not write a Markdown or YAML parser. It is found as `pandoc` on `PATH`, then as `quarto pandoc`. With neither, the tool stops and says how to install one. Pandoc parses the strings of a YAML header as Markdown and takes only the metadata of a defaults file literally (its manual says so; measured 2026-12-25, pandoc 3.10). The tool therefore passes the header as a temporary defaults file, and in the same call as a header, because pandoc warns of a repeated key only there.
 
 ### The folder is axioms at the repository root by default
 
