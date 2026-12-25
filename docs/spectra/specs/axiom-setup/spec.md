@@ -1,8 +1,10 @@
+# axiom-setup Specification
+
 ## Purpose
 
 A repository starts an axiom set the same way every time, and people change it through a guided procedure. This capability covers the `init` command and the two skills of the plugin.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Init creates an empty valid set
 
@@ -28,9 +30,12 @@ A repository starts an axiom set the same way every time, and people change it t
 - **WHEN** the folder already holds an axiom and a hand-written file is where its rule file would go
 - **THEN** `axioms init` exits 1, reports `not-generated`, and no file changes
 
+---
 ### Requirement: The init skill sets up a repository and adds its first axioms
 
 The `axiom-init` skill SHALL run `axioms init`, SHALL look for checks in the repository that read `.claude/rules/` and show the user any that read only its top level before choosing `rules_dir`, and SHALL offer to write axioms the user states. It SHALL NOT invent an axiom, including a principle to stand above a rule the user states, and SHALL NOT move or rewrite existing rule files without the user's agreement. Claude Code loads a rule file with `paths` only when it reads, edits or writes a matching file, so the skill SHALL give no `paths` to an axiom about deleting, moving, running or creating files.
+
+No executable check: a model reads the text of the skill, so no automatic test observes it; it was checked by reading the skill against the scenarios, by trial runs, and by the owner setting up a repository and amending an axiom.
 
 #### Scenario: The repository already has hand-written rules
 
@@ -52,15 +57,19 @@ The `axiom-init` skill SHALL run `axioms init`, SHALL look for checks in the rep
 - **WHEN** the user states one rule and names no principle behind it
 - **THEN** the skill writes the rule without `derives_from`, shows the `no-parent` notice, and creates no principle
 
+---
 ### Requirement: The amend skill takes an amendment through every layer
 
 The `axiom-amend` skill SHALL determine which of the four kinds an amendment is, SHALL put each existing example of the axiom to the new wording and show the user every verdict that changes, SHALL edit the file, run `axioms build`, and propose a commit message with the trailer. For `narrow` and `repeal` it SHALL show what is no longer covered and wait for the user's agreement before editing.
+
+No executable check: a model reads the text of the skill, so no automatic test observes it; it was checked by reading the skill against the scenarios, by trial runs, and by the owner setting up a repository and amending an axiom.
 
 #### Scenario: A rewording changes a verdict
 
 - **WHEN** the user asks for a restatement and `A1-v2` is no longer a violation under the new wording
 - **THEN** the skill says that the amendment narrows `A1`, names `A1-v2`, and waits for the user's agreement before editing
 
+---
 ### Requirement: The plugin finds the tool or says how to get it
 
 The plugin SHALL provide a launcher named `axioms`. The launcher SHALL run an installed binary of the version the plugin expects. When none is found it SHALL exit 2 and print how to build the tool from source with the Swift toolchain. It SHALL NOT download or build anything by itself.

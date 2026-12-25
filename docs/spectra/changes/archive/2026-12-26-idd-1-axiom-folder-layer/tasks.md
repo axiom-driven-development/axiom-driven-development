@@ -37,4 +37,4 @@
 
 ## 6. Owner acceptance
 
-- [ ] 6.1 [after: 5.2] The owner sets up one repository with the two skills and amends one axiom; verification: the owner confirms that the generated rule file loads in a new session.
+- [x] 6.1 [after: 5.2] The owner sets up one repository with the two skills and amends one axiom; verification: the owner confirms that the generated rule file loads in a new session.
